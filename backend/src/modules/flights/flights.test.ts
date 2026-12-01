@@ -136,6 +136,46 @@ test('airline update and upload check assigned airline before any side effect', 
   await assert.rejects(service.uploadLogo(moderator, airlineId, undefined), /image/);
 });
 
+test('airline flight list is scoped to the assigned airline, filters by status and exposes seats left', async () => {
+  const finds: any[] = [];
+  const departureAt = new Date(Date.now() + 86_400_000);
+  const stored = {
+    _id: flightId,
+    airlineId,
+    flightNumber: 'TA100',
+    origin: 'CAI',
+    destination: 'LHR',
+    originTimezone: 'Africa/Cairo',
+    destinationTimezone: 'Europe/London',
+    departureAt,
+    arrivalAt: new Date(departureAt.getTime() + 5 * 3_600_000),
+    currency: 'USD',
+    status: 'Scheduled',
+    cabins: [{ cabin: 'Economy', capacity: 10, price: 200, held: 1, booked: 3 }],
+  };
+  const { service } = fixture({
+    flights: {
+      find: (filter: any) => {
+        finds.push(filter);
+        return query([stored]);
+      },
+      countDocuments: () => query(1),
+    },
+  });
+  await assert.rejects(service.listAirlineFlights(moderator, flightId, {}), /assigned airline/);
+  assert.equal(finds.length, 0);
+
+  const page = await service.listAirlineFlights(moderator, airlineId, { status: 'Scheduled' });
+  assert.deepEqual(finds[0], { airlineId, status: 'Scheduled' });
+  assert.equal(page.total, 1);
+  assert.equal(page.items[0].id, flightId);
+  assert.equal(page.items[0].cabins[0].available, 6);
+  assert.equal(page.items[0].airline.name, 'Test Air');
+
+  await service.listAirlineFlights(moderator, airlineId, {});
+  assert.deepEqual(finds[1], { airlineId });
+});
+
 test('airline DTO and schema reject malformed identity and unknown fields', async () => {
   const { CreateAirlineDto } = require('./dto/flights.dto');
   const { buildValidationPipe } = require('../../common/pipes/validation');
@@ -554,6 +594,12 @@ test('HTTP routes declare public/role boundaries, ObjectId parsing, CSV headers 
   assert.equal(Reflect.getMetadata(IS_PUBLIC_KEY, FlightsController.prototype.search), true);
   assert.equal(Reflect.getMetadata(IS_PUBLIC_KEY, FlightsController.prototype.details), true);
   assert.deepEqual(Reflect.getMetadata(ROLES_KEY, AirlinesController.prototype.create), ['admin']);
+  assert.deepEqual(Reflect.getMetadata(ROLES_KEY, AirlinesController.prototype.listFlights), ['airline_moderator']);
+  assert.ok(
+    Object.values(Reflect.getMetadata(ROUTE_ARGS_METADATA, AirlinesController, 'listFlights')).some((arg: any) =>
+      arg.pipes?.includes(ParseObjectIdPipe),
+    ),
+  );
   for (const method of ['create', 'update', 'cancel', 'bookings', 'csv']) {
     assert.deepEqual(Reflect.getMetadata(ROLES_KEY, FlightsController.prototype[method]), ['airline_moderator']);
   }

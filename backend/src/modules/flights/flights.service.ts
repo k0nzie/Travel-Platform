@@ -23,6 +23,7 @@ import { MediaService } from '../media/media.service';
 import { MediaOwnerType } from '../media/schemas/media.schema';
 import { ReferenceDataService } from '../reference-data/reference-data.service';
 import {
+  AirlineFlightQueryDto,
   BaggagePolicyDto,
   CabinDto,
   CancellationPolicyDto,
@@ -82,6 +83,24 @@ export class FlightsService {
     assertModerates(user, ProviderType.Airline, id);
     if (!(await this.airlines.findById(id).exec())) throw new NotFoundException('Airline not found');
     return this.media.removeAllFor(MediaOwnerType.AirlineLogo, id);
+  }
+
+  /**
+   * FLT-03: the moderator dashboard's flight list for the assigned airline, soonest departure first.
+   * Same projection as public details, so seats left and airport-local times come with each flight.
+   */
+  async listAirlineFlights(user: AuthUser, id: string, q: AirlineFlightQueryDto) {
+    assertModerates(user, ProviderType.Airline, id);
+    const airline = await this.airlines.findById(id).lean().exec();
+    if (!airline) throw new NotFoundException('Airline not found');
+    const filter: Record<string, unknown> = { airlineId: airline._id };
+    if (q.status) filter.status = q.status;
+    const page = await paginate<Flight & { _id: unknown }>(this.flights, filter, {
+      page: q.page,
+      limit: q.limit,
+      sort: { departureAt: 1, _id: 1 },
+    });
+    return { ...page, items: page.items.map((flight) => flightDetails({ ...flight, airline })) };
   }
 
   /** FLT-29: provider scope is verified here; the bookings module owns the data. */

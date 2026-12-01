@@ -19,7 +19,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { CabinType } from '../schemas/flight.schema';
+import { CabinType, FlightStatus } from '../schemas/flight.schema';
 import { AirlineStatus } from '../schemas/airline.schema';
 import { BookingStatus } from '../../../common/constants/enums';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
@@ -206,6 +206,11 @@ export class FlightSearchDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(FlightSort)
   sort?: FlightSort = FlightSort.Price;
+}
+
+/** FLT-03: the assigned moderator's own flights, optionally by stored status. */
+export class AirlineFlightQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: FlightStatus }) @IsOptional() @IsEnum(FlightStatus) status?: FlightStatus;
 }
 
 export class FlightBookingQueryDto extends PaginationQueryDto {
