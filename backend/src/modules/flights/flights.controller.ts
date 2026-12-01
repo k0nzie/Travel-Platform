@@ -20,6 +20,7 @@ import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
 import { SingleImageUpload } from '../media/media.decorators';
 import {
+  AirlineFlightQueryDto,
   BaggagePolicyDto,
   CabinDto,
   CancellationPolicyDto,
@@ -96,6 +97,22 @@ export class AirlinesController {
   @ApiOkResponse({ schema: airlineResponse })
   update(@CurrentUser() user: AuthUser, @Param('id', ParseObjectIdPipe) id: string, @Body() dto: UpdateAirlineDto) {
     return this.flights.updateAirline(user, id, dto);
+  }
+
+  @Roles(Role.AirlineModerator)
+  @Get(':id/flights')
+  @ApiOperation({
+    summary: 'FLT-03: list the assigned airline’s flights',
+    description:
+      'Moderator dashboard. All statuses unless filtered; soonest departure first; default page size 10. Each item has local times and seats left per cabin.',
+  })
+  @ApiOkResponse({ schema: pageResponse(detailsResponse) })
+  listFlights(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Query() q: AirlineFlightQueryDto,
+  ) {
+    return this.flights.listAirlineFlights(user, id, q);
   }
 
   @Roles(Role.AirlineModerator)

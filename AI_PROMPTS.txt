@@ -407,3 +407,41 @@ helpers for SSR and ISR, RequireAuth for role-protected sections, and the Person
 login, register, forced and normal password change, profile, deactivation, notifications). Added a
 /ui style guide page, starter pages for every teammate's section, and frontend/README.md with the
 conventions. Reviewed the code, type-checked it and checked every page and interaction in a browser.
+
+Date: 2026-12-01
+Student: Abdulrahman Farajallah
+Tool: Claude (Claude Code)
+Related Requirements: FLT-01, FLT-02, FLT-03, FLT-04, FLT-05, FLT-06, FLT-08, FLT-09, FLT-11, FLT-12, FLT-15, FLT-17, FLT-29, FLT-30, GEN-03, GEN-04, GEN-05, GEN-06, ACC-10
+Prompt:
+Read the Milestone 2 frontend work split and build Person 2's screens on top of the Part 1
+foundation in develop: flight search (official airport list, one-way or round trip, adults,
+children and infants, cabin), results with a price filter that rejects min > max, sorting and a
+"no flights found" state, flight details in each airport's local time, and the airline moderator
+dashboard (profile and logo, baggage policy and cancellation tiers, flights list, create, edit and
+cancel with confirmation, bookings per flight with seats left and a CSV export). Use only the shared
+UI kit, API client and formatters, follow the rendering strategy table, and tell me if any
+requirement cannot be met with the current backend.
+How the output was used:
+Generated the pages under app/flights and app/moderator/airline and the components in
+components/flights, including the shared FlightResults component for Person 5 (ITN-26). The
+moderator flights list had no backend endpoint, so added GET /api/airlines/:id/flights (scoped to the
+assigned moderator, with a unit test). Flight prices come from the flights API in major units, so
+they are converted before using the shared formatMoney(). Reviewed the code and verified it with
+tsc, ESLint, Prettier and all 169 backend unit tests. Noted the gaps for the team: the booking page
+the "Select" button opens belongs to Person 3, and the platform currency is not exposed by any endpoint.
+
+Date: 2026-12-01
+Student: Abdulrahman Farajallah
+Tool: Claude (Claude Code)
+Related Requirements: FLT-01, FLT-03, FLT-04, FLT-05, FLT-06, FLT-08, FLT-09, FLT-11, FLT-17, FLT-29, ACC-11
+Prompt:
+Run the backend and frontend and test every airline moderator task end to end. Use a separate test
+airline and moderator account so the other teams' data is not touched, and fix anything that fails.
+How the output was used:
+Created a test airline (Abdo Test Air, ZQ) and its moderator through the admin endpoints, then went
+through each flow via the frontend's /api proxy: profile edit and validation errors, logo upload,
+the one-logo limit and removal, baggage and cancellation policies, flight create (including invalid
+and duplicate flights), edit, adding a cabin, the bookings list with filters and the CSV export,
+and flight cancellation (hidden from search, read-only afterwards). Checked that admins and guests
+cannot open the dashboard. This found one bug: the flight bookings page imported a constant from a
+client component, which a Server Component cannot read; moved it to a shared module and re-tested.
