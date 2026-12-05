@@ -25,6 +25,13 @@ export class HotelBookingsController {
     return this.reviews.create(user, { ...dto, bookingId: id });
   }
 
+  @Get(':id/review')
+  @Roles(Role.User)
+  @ApiOperation({ summary: 'HTL-23: my review of this reservation (null if none) and whether I can write one' })
+  myReview(@CurrentUser() user: AuthUser, @Param('id', ParseObjectIdPipe) id: string) {
+    return this.reviews.findForBooking(user, id);
+  }
+
   @Post('summary')
   @Roles(Role.User)
   @HttpCode(200)
