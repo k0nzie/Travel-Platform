@@ -65,6 +65,20 @@ export class HotelReviewsService {
     return result.modifiedCount;
   }
 
+  /** HTL-23: the owner's review of one reservation (null if none yet) and whether one can be written. */
+  async findForBooking(user: AuthUser, bookingId: string) {
+    this.assertTraveller(user);
+    const booking = await this.bookings.findById(bookingId).select('userId status checkOut').lean().exec();
+    if (!booking) throw new NotFoundException('Booking not found');
+    assertOwner(booking.userId, user, { resource: 'Booking' });
+    const review = await this.reviews.findOne({ bookingId: booking._id }).lean().exec();
+    return {
+      bookingId,
+      canReview: canReviewHotelBooking(booking.status, booking.checkOut),
+      review: review ? this.toView(review) : null,
+    };
+  }
+
   /** HTL-23: one user rating + optional text per completed reservation, regardless of room count. */
   async create(user: AuthUser, dto: CreateHotelReviewDto) {
     this.assertTraveller(user);

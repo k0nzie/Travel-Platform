@@ -7,6 +7,7 @@ import { CurrentUser, Public, Roles } from '../../common/decorators';
 
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
+import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 
 import { ImagesUpload } from '../media/media.decorators';
 
@@ -197,6 +198,30 @@ export class HotelsController {
   })
   createRoom(@CurrentUser() user: AuthUser, @Param('id', ParseObjectIdPipe) id: string, @Body() dto: CreateRoomDto) {
     return this.roomsService.createRoom(user, id, dto);
+  }
+
+  /** HTL-03…06: the moderator's room list with each room's availability and blocked ranges. */
+  @Get(':id/rooms')
+  @Roles(Role.HotelModerator)
+  @ApiOperation({ summary: 'HTL-03…06: Moderator lists all rooms of the assigned hotel with their schedules' })
+  listRooms(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.roomsService.listRooms(user, id, query);
+  }
+
+  /** HTL-05/06: one room with its schedule, for the room management page. */
+  @Get(':id/rooms/:roomId/details')
+  @Roles(Role.HotelModerator)
+  @ApiOperation({ summary: 'HTL-05/06: Moderator views one room with its availability and blocked ranges' })
+  getRoom(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Param('roomId', ParseObjectIdPipe) roomId: string,
+  ) {
+    return this.roomsService.getRoom(user, id, roomId);
   }
 
   // ==================================================
