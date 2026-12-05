@@ -96,20 +96,36 @@ export class FlightBookingsService implements OnModuleInit, BookingConfirmationH
 
   // ---------- quote + hold ----------
 
-  /** FLT-21: price summary for the review step. Holds nothing. */
+  /**
+   * FLT-21: the review step before payment: flights, passengers with their baggage,
+   * and the total, all priced on the server. Holds nothing. Passport numbers and
+   * dates of birth are not echoed back.
+   */
   async quote(dto: CreateFlightBookingDto) {
-    const draft = await this.buildDraft(dto);
+    const { charges, ...draft } = await this.buildDraft(dto);
     return {
       currency: draft.currency,
       seatCount: draft.seatCount,
+      fareMinor: draft.legs.reduce((sum, leg) => sum + leg.fareMinor, 0),
+      baggageMinor: draft.legs.reduce((sum, leg) => sum + leg.baggageMinor, 0),
       totalMinor: draft.totalMinor,
       legs: draft.legs.map((leg) => this.legView(leg)),
+      passengers: draft.passengers.map((p, i) => ({
+        type: p.type,
+        firstName: p.firstName,
+        lastName: p.lastName,
+        extraBags: p.extraBags,
+        extraBagsWeightKg: p.extraBagsWeightKg,
+        // Summed over every leg, so the passengers add up to totalMinor.
+        fareMinor: charges[i].fareMinor,
+        baggageMinor: charges[i].baggageMinor,
+      })),
     };
   }
 
   /** FLT-22: holds the seats for 10 minutes and creates the PendingPayment booking. */
   async createHold(user: AuthUser, dto: CreateFlightBookingDto) {
-    const draft = await this.buildDraft(dto);
+    const { charges: _charges, ...draft } = await this.buildDraft(dto);
     const holdExpiresAt = new Date(Date.now() + HOLD_MINUTES * 60_000);
 
     const booking = await this.connection.transaction(async (session) => {
@@ -140,6 +156,8 @@ export class FlightBookingsService implements OnModuleInit, BookingConfirmationH
     const seatCount = await this.assertPassengers(dto.passengers, flights[0].departureAt);
 
     const currency = this.config.get<string>('platformCurrency');
+    // FLT-21: what each passenger costs across all legs.
+    const charges = dto.passengers.map(() => ({ fareMinor: 0, baggageMinor: 0 }));
     const legs: BookingLeg[] = flights.map((flight, i) => {
       if (flight.currency !== currency) {
         throw new InternalServerErrorException(`Flight ${flight.flightNumber} is not priced in ${currency}`);
@@ -155,12 +173,30 @@ export class FlightBookingsService implements OnModuleInit, BookingConfirmationH
 
       const policy = cabin.baggagePolicy;
       dto.passengers.forEach((p, n) => {
-        if ((p.extraBags ?? 0) > policy.maxExtraBagsPerPassenger) {
+        const bags = p.extraBags ?? 0;
+        const weight = p.extraBagsWeightKg ?? 0;
+        if (bags > policy.maxExtraBagsPerPassenger) {
           throw new BadRequestException({
             message: `At most ${policy.maxExtraBagsPerPassenger} extra bags per passenger on ${flight.flightNumber}`,
             errors: [{ field: `passengers.${n}.extraBags`, messages: ['Too many extra bags'] }],
           });
         }
+        // FLT-19: the extra weight travels in the extra bags, each within the cabin's per-bag limit.
+        if (weight > 0 && bags === 0) {
+          throw new BadRequestException({
+            message: 'Add an extra bag to carry extra baggage weight',
+            errors: [{ field: `passengers.${n}.extraBagsWeightKg`, messages: ['Add an extra bag first'] }],
+          });
+        }
+        if (policy.maxWeightKg != null && weight > bags * policy.maxWeightKg) {
+          const max = bags * policy.maxWeightKg;
+          throw new BadRequestException({
+            message: `${bags} extra bag(s) can carry at most ${max} kg on ${flight.flightNumber} (${cabinClass})`,
+            errors: [{ field: `passengers.${n}.extraBagsWeightKg`, messages: [`At most ${max} kg`] }],
+          });
+        }
+        charges[n].fareMinor += cabin.fares[p.type];
+        charges[n].baggageMinor += bags * policy.extraBagPriceMinor;
       });
 
       return {
@@ -186,8 +222,10 @@ export class FlightBookingsService implements OnModuleInit, BookingConfirmationH
       passengers: dto.passengers.map((p) => ({
         ...p,
         extraBags: p.extraBags ?? 0,
+        extraBagsWeightKg: p.extraBagsWeightKg ?? 0,
         dateOfBirth: parseDateOnly(p.dateOfBirth),
       })),
+      charges,
       currency,
       totalMinor: legs.reduce((sum, leg) => sum + leg.fareMinor + leg.baggageMinor, 0),
       departureAt: legs[0].departureAt,

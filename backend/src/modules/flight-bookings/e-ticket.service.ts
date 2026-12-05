@@ -44,7 +44,8 @@ export class ETicketService {
       doc.fontSize(15).text('Passengers');
       for (const p of booking.passengers) {
         doc.moveDown(0.3);
-        const bags = p.extraBags ? `, ${p.extraBags} extra bag(s)` : '';
+        const weight = p.extraBagsWeightKg ? ` (${p.extraBagsWeightKg} kg)` : '';
+        const bags = p.extraBags ? `, ${p.extraBags} extra bag(s)${weight}` : '';
         doc.fontSize(11).text(`${p.firstName} ${p.lastName} (${p.type})${bags}`);
         doc.fontSize(10).text(`Ticket: ${p.ticketNumber}   Passport: ${p.passportNumber}`);
       }
