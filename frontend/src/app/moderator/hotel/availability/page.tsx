@@ -11,6 +11,7 @@ import { formatDate, todayIso } from '@/lib/format';
 export const metadata: Metadata = { title: 'Room status calendar' };
 
 const SPANS = [7, 14, 30, 60, 90];
+const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'narrow', timeZone: 'UTC' });
 const DEFAULT_SPAN = 14;
 
 const cell: Record<RoomDayStatus['status'], { className: string; short: string; label: string }> = {
@@ -128,7 +129,7 @@ export default async function HotelAvailabilityPage({
                       scope="col"
                       className="border-b border-line px-1 py-2 text-center text-xs font-medium text-ink-soft"
                     >
-                      <span className="block">{formatDate(d, { weekday: 'narrow' })}</span>
+                      <span className="block">{WEEKDAY.format(new Date(`${d}T00:00:00Z`))}</span>
                       <span className="block font-semibold text-ink">{d.slice(8)}</span>
                     </th>
                   ))}

@@ -109,7 +109,11 @@ function ReviewForm({
         }}
         error={ratingError ?? fieldErrors.rating}
       />
-      <Field label="Your review (optional)" hint={`${text.length} / ${MAX_LENGTH} characters`} error={fieldErrors.review}>
+      <Field
+        label="Your review (optional)"
+        hint={`${text.length} / ${MAX_LENGTH} characters`}
+        error={fieldErrors.review}
+      >
         <Textarea
           rows={4}
           maxLength={MAX_LENGTH}

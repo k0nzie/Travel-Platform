@@ -86,8 +86,7 @@ export function HotelPoliciesForm({ hotel }: { hotel: Hotel }) {
     errors[`${r.key}.${key}`] ?? fieldErrors[`cancellationTiers.${filled.indexOf(r)}.${key}`];
   const update = (key: number, change: Partial<Row>) =>
     setRows((all) => all.map((r) => (r.key === key ? { ...r, ...change } : r)));
-  const tierErrors = Object.keys(errors).some((k) => k.includes('.'));
-  const preview = tierErrors ? [] : describeTiers(tiers.filter((t) => !Number.isNaN(t.minDays)));
+  const preview = describeTiers(tiers.filter((t) => !Number.isNaN(t.minDays)));
 
   return (
     <Card>

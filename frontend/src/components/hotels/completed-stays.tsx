@@ -20,11 +20,14 @@ import { formatDate, pluralize } from '@/lib/format';
 import { StayReview } from './stay-review';
 import type { HotelBooking } from './types';
 
-/** HTL-23: the traveller's completed hotel stays, each with its one review. */
+/**
+ * HTL-23: the traveller's finished hotel stays, each with its one review. Uses scope=past so a stay
+ * shows as soon as its check-out day has passed, before the backend job marks it completed.
+ */
 export function CompletedStays() {
   const [page, setPage] = useState(1);
   const { data, error, loading, reload } = useApiQuery<Page<HotelBooking>>('/hotel-bookings', {
-    status: 'completed',
+    scope: 'past',
     page,
     limit: 10,
   });
@@ -42,7 +45,9 @@ export function CompletedStays() {
       />
     );
   }
-  if (!data?.items.length) {
+  // Past also lists expired holds, which were never stays.
+  const stays = data?.items.filter((b) => b.status === 'completed' || b.status === 'confirmed') ?? [];
+  if (!stays.length && (data?.totalPages ?? 1) <= 1) {
     return (
       <EmptyState
         icon={<BedIcon className="size-6" />}
@@ -56,7 +61,7 @@ export function CompletedStays() {
   return (
     <div className="flex flex-col gap-4">
       <ul className="flex flex-col gap-4">
-        {data.items.map((booking) => (
+        {stays.map((booking) => (
           <li key={booking.id}>
             <Card>
               <CardHeader
@@ -74,7 +79,7 @@ export function CompletedStays() {
           </li>
         ))}
       </ul>
-      <Pagination page={data.page} totalPages={data.totalPages} onPageChange={setPage} />
+      <Pagination page={data!.page} totalPages={data!.totalPages} onPageChange={setPage} />
     </div>
   );
 }

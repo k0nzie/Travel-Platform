@@ -22,14 +22,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ type:
     <RequireAuth roles={['user']}>
       <Container>
         <PageSection>
-          <PageHeader
-            title="Checkout"
-            description={
-              bookingType === 'hotel'
-                ? 'Your rooms are held for 10 minutes while you pay.'
-                : 'Your seats are held for 10 minutes while you pay.'
-            }
-          />
+          <PageHeader title="Checkout" description="Read the policies, then pay to confirm your booking." />
           <Checkout bookingType={bookingType} bookingId={id} />
         </PageSection>
       </Container>

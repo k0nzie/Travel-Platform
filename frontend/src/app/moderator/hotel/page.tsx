@@ -48,7 +48,9 @@ export default async function HotelDashboardPage() {
     (!hotel.checkInTime || !hotel.checkOutTime) && 'check-in and check-out times',
     !hotel.cancellationTiers.length && 'refund tiers',
     !hotel.photos.length && 'photos',
-  ].filter(Boolean);
+  ].filter((item): item is string => !!item);
+  const missingText =
+    missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}` : missing[0];
 
   return (
     <>
@@ -83,7 +85,7 @@ export default async function HotelDashboardPage() {
               </ButtonLink>
             }
           >
-            Travellers see these before they book. You have not added {missing.join(', ')} yet.
+            Travellers see these before they book. You have not added {missingText} yet.
           </Alert>
         )}
 
@@ -134,7 +136,7 @@ export default async function HotelDashboardPage() {
               <TBody>
                 {confirmed.items.map((r) => (
                   <TR key={r.id}>
-                    <TD className="font-semibold text-ink">{r.reference}</TD>
+                    <TD className="font-semibold whitespace-nowrap text-ink">{r.reference}</TD>
                     <TD>{r.guest.name ?? 'Unknown guest'}</TD>
                     <TD>
                       {formatDate(r.checkIn)} – {formatDate(r.checkOut)}

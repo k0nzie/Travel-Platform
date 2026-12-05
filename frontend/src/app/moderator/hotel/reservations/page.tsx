@@ -93,7 +93,7 @@ export default async function HotelReservationsPage({
               {reservations.items.map((r) => (
                 <TR key={r.id}>
                   <TD>
-                    <span className="font-semibold text-ink">{r.reference}</span>
+                    <span className="font-semibold whitespace-nowrap text-ink">{r.reference}</span>
                     <span className="block text-xs text-ink-soft">Booked {formatDate(r.createdAt)}</span>
                   </TD>
                   <TD>

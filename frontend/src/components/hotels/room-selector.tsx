@@ -333,7 +333,7 @@ export function RoomSelector({
                     <span className="block text-ink-soft">
                       {pluralize(r.adults, 'adult')}
                       {r.childrenAges.length
-                        ? `, ${pluralize(r.childrenAges.length, 'child', 'children')} (ages ${r.childrenAges.join(', ')})`
+                        ? `, ${pluralize(r.childrenAges.length, 'child', 'children')} (${r.childrenAges.length === 1 ? 'age' : 'ages'} ${r.childrenAges.join(', ')})`
                         : ''}
                     </span>
                   </span>
