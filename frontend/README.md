@@ -114,6 +114,18 @@ Starter pages already exist for every section (`PlannedPage`); replace them with
 Keep a component a Server Component unless it needs state, effects or event handlers. See the
 rendering table in `docs/FRONTEND_WORK_SPLIT.md`.
 
+## Person 3: bookings and checkout
+
+Person 3 owns passenger checkout, payments and booking management. The routes use the shared API client (`@/lib/api/client`), auth guard, currency/date formatters and design tokens.
+
+- `/flights/book?...` receives outbound/inbound flight IDs, cabin selections and passenger counts from Person 2 flight search, collects passport details and extra bags, quotes the fare, and holds seats for 10 minutes.
+- `/checkout/flight/<bookingId>` and `/checkout/hotel/<bookingId>` share the `Checkout` component. Person 4 can link to the hotel route after creating its hold.
+- `/bookings` lists upcoming, past and cancelled flights and hotel stays.
+- `/bookings/flight/<bookingId>` and `/bookings/hotel/<bookingId>` show details, payment/refund state, cancellation preview and confirmation. Flight details offer the e-ticket PDF.
+- `/confirmation/flight/<bookingId>` and `/confirmation/hotel/<bookingId>` show confirmation details and reference.
+
+Checkout requires `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` in `.env.local`; the backend needs its Stripe secret key. Backend ownership, hold expiry, pricing, policy acceptance, payment status and refunds remain authoritative.
+
 ## Before you open a PR
 
 - `npm run lint` and `npm run typecheck` pass.

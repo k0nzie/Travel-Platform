@@ -5,6 +5,7 @@ Software Project I — Winter 2026. NestJS + MongoDB Atlas backend, Next.js fron
 - Work split: [`docs/WORK_SPLIT.md`](docs/WORK_SPLIT.md)
 - Backend conventions for teammates: [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md)
 - Flight booking + payments integration: [`docs/P3_BOOKING_PAYMENTS.md`](docs/P3_BOOKING_PAYMENTS.md)
+- Person 3 booking and checkout frontend: [`frontend/README.md`](frontend/README.md)
 
 ## Backend setup
 

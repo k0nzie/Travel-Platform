@@ -116,7 +116,7 @@ export function StyleGuide() {
           <p className="text-sm text-ink-soft">Secondary text, sm ink-soft</p>
           <dl className="grid max-w-xl grid-cols-3 gap-4">
             <div>
-              <dt className="text-sm text-ink-soft">formatMoney(124950, 'USD')</dt>
+              <dt className="text-sm text-ink-soft">formatMoney(124950, &apos;USD&apos;)</dt>
               <dd className="text-2xl font-semibold">{formatMoney(124950, 'USD')}</dd>
             </div>
             <div>
@@ -124,7 +124,7 @@ export function StyleGuide() {
               <dd className="text-2xl font-semibold">{formatDuration(275)}</dd>
             </div>
             <div>
-              <dt className="text-sm text-ink-soft">formatTime(…, 'Africa/Cairo')</dt>
+              <dt className="text-sm text-ink-soft">formatTime(…, &apos;Africa/Cairo&apos;)</dt>
               <dd className="text-2xl font-semibold">{formatTime('2026-12-01T07:30:00Z', 'Africa/Cairo')}</dd>
             </div>
           </dl>

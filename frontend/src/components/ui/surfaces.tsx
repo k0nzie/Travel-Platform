@@ -119,7 +119,7 @@ export function Alert({
       <span className="mt-px shrink-0">{t.icon}</span>
       <div className="min-w-0 flex-1">
         {title && <p className="font-semibold">{title}</p>}
-        {children && <div className={cn(title && 'mt-0.5', 'text-ink')}>{children}</div>}
+        {children && <div className={cn(title ? 'mt-0.5' : false, 'text-ink')}>{children}</div>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
