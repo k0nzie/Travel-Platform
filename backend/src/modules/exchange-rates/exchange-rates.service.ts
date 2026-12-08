@@ -18,6 +18,7 @@ export interface RateSnapshot {
 export interface Converter {
   /** Converts minor units from `from` into the display currency. */
   toDisplay(amountMinor: number, from: string): number;
+  rate(from: string): number;
   displayCurrency: string;
   ratesAt: Date | null;
   stale: boolean;
@@ -97,14 +98,14 @@ export class ExchangeRatesService {
 
   /** Public helper endpoint: convert one amount (minor units). */
   async convert(amountMinor: number, from: string, to: string) {
-    const converter = await this.converter(to);
     const source = await this.reference.assertSupportedCurrency(from);
+    const converter = await this.converter(to, [source]);
     return {
       from: source,
       to: converter.displayCurrency,
       amountMinor,
       convertedMinor: converter.toDisplay(amountMinor, source),
-      rate: this.rateOrThrow(await this.getSnapshot(), source, converter.displayCurrency),
+      rate: converter.rate(source),
       ratesAt: converter.ratesAt,
       stale: converter.stale,
     };
@@ -118,12 +119,14 @@ export class ExchangeRatesService {
     const display = await this.reference.assertSupportedCurrency(displayCurrency);
     const needsRates = sourceCurrencies.some((c) => c.toUpperCase() !== display);
     if (!needsRates) {
-      return { toDisplay: (amount) => amount, displayCurrency: display, ratesAt: null, stale: false };
+      return { toDisplay: (amount) => amount, rate: () => 1, displayCurrency: display, ratesAt: null, stale: false };
     }
     const snap = await this.getSnapshot();
-    for (const c of new Set(sourceCurrencies.map((s) => s.toUpperCase()))) this.rateOrThrow(snap, c, display);
+    const rate = (from: string) => this.rateOrThrow(snap, from, display);
+    for (const c of new Set(sourceCurrencies.map((s) => s.toUpperCase()))) rate(c);
     return {
-      toDisplay: (amountMinor, from) => convertMinor(amountMinor, this.rateOrThrow(snap, from, display)),
+      toDisplay: (amountMinor, from) => convertMinor(amountMinor, rate(from), from, display),
+      rate,
       displayCurrency: display,
       ratesAt: snap.ratesAt,
       stale: snap.stale,

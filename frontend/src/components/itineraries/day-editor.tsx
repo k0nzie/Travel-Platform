@@ -5,6 +5,7 @@ import {
   Alert,
   Badge,
   Button,
+  ButtonLink,
   Card,
   CardBody,
   CardHeader,
@@ -187,6 +188,14 @@ export function DayEditor({ initial }: { initial: ItineraryDetail }) {
                       {day.notes && (
                         <p className="mt-3 whitespace-pre-wrap break-words text-sm text-ink-soft">{day.notes}</p>
                       )}
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                        <ButtonLink href={`/itineraries/${trip.id}/days/${day.id}`} variant="secondary" size="sm">
+                          Manage activities
+                        </ButtonLink>
+                        <span className="text-sm text-ink-soft">
+                          {pluralize(day.activities.length, 'activity', 'activities')}
+                        </span>
+                      </div>
                     </CardBody>
                   </li>
                 );

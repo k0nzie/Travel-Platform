@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { Button } from './button';
 import { AlertIcon, CheckCircleIcon, InfoIcon, XIcon } from './icons';
@@ -29,6 +29,7 @@ export function Dialog({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -40,7 +41,9 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      onClose={() => {
+        if (open && !ref.current?.open) onClose();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -49,7 +52,7 @@ export function Dialog({
         // A click on the backdrop (the dialog element itself) closes it.
         if (e.target === e.currentTarget) onClose();
       }}
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
       className={cn(
         'm-auto w-[calc(100%-2rem)] rounded-card border border-line bg-surface p-0 text-ink shadow-float open:animate-fade-in',
         size === 'sm' && 'max-w-sm',
@@ -61,7 +64,7 @@ export function Dialog({
         <div className="flex max-h-[85vh] flex-col">
           <header className="flex items-start justify-between gap-4 px-6 pt-5 pb-3">
             <div>
-              <h2 id="dialog-title" className="text-lg font-semibold">
+              <h2 id={titleId} className="text-lg font-semibold">
                 {title}
               </h2>
               {description && <p className="mt-1 text-sm text-ink-soft">{description}</p>}

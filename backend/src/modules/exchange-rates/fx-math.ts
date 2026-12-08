@@ -14,9 +14,21 @@ export function crossRate(rates: Record<string, number>, base: string, from: str
   return toRate / fromRate;
 }
 
-/** Converts an integer minor-unit amount and rounds to the nearest minor unit. */
-export function convertMinor(amountMinor: number, rate: number): number {
-  return Math.round(amountMinor * rate);
+/** The provider quotes major units. Scale both currencies before rounding to destination minor units. */
+export function convertMinor(amountMinor: number, rate: number, from = 'USD', to = 'USD'): number {
+  const digits = (currency: string) =>
+    new Intl.NumberFormat('en-GB', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  const [mantissa, exponent = '0'] = String(rate).split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  const shift = Number(exponent) - fraction.length + digits(to) - digits(from);
+  const units = BigInt(amountMinor) * BigInt(whole + fraction);
+  if (shift >= 0) return Number(units * 10n ** BigInt(shift));
+
+  const denominator = 10n ** BigInt(-shift);
+  const quotient = units / denominator;
+  const remainder = (units % denominator) * 2n;
+  const rounded = remainder >= denominator ? quotient + 1n : remainder < -denominator ? quotient - 1n : quotient;
+  return Number(rounded);
 }
 
 export const isUsableRate = (value: unknown): value is number =>
