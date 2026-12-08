@@ -10,7 +10,8 @@ import { useSubmit } from '@/lib/hooks/use-submit';
 import type { Country, ItineraryDetail, Visibility } from './types';
 
 type CreateTrip = components['schemas']['CreateItineraryDto'];
-type UpdateTrip = components['schemas']['UpdateItineraryDto'];
+// The generated schema requires visibility because it has a default. The PATCH DTO accepts omission.
+type UpdateTrip = Partial<components['schemas']['UpdateItineraryDto']>;
 
 export function TripForm({ countries, itinerary }: { countries: Country[]; itinerary?: ItineraryDetail }) {
   const router = useRouter();
@@ -23,15 +24,26 @@ export function TripForm({ countries, itinerary }: { countries: Country[]; itine
     async (data: CreateTrip) => {
       try {
         const path = `/itineraries/${itinerary?.id}`;
-        const changes: UpdateTrip = { ...data };
-        if (itinerary) {
-          if (data.startDate === itinerary.startDate) delete changes.startDate;
-          if (selected.join(',') === itinerary.countryCodes.join(',')) delete changes.countryCodes;
+        const changes: UpdateTrip = itinerary
+          ? {
+              ...(data.title !== itinerary.title ? { title: data.title } : {}),
+              ...(data.description !== (itinerary.description ?? '') ? { description: data.description } : {}),
+              ...(data.startDate !== itinerary.startDate ? { startDate: data.startDate } : {}),
+              ...(data.countryCodes.join(',') !== itinerary.countryCodes.join(',')
+                ? { countryCodes: data.countryCodes }
+                : {}),
+              ...(data.visibility !== itinerary.visibility ? { visibility: data.visibility } : {}),
+            }
+          : {};
+        let result = itinerary;
+        if (!itinerary) {
+          result = await api.post<ItineraryDetail>('/itineraries', data);
+          toast.success('Trip created');
+        } else if (Object.keys(changes).length) {
+          result = await api.patch<ItineraryDetail>(path, changes);
+          toast.success('Trip settings saved');
         }
-        const result = itinerary
-          ? await api.patch<ItineraryDetail>(path, changes)
-          : await api.post<ItineraryDetail>('/itineraries', data);
-        toast.success(itinerary ? 'Trip settings saved' : 'Trip created');
+        if (!result) throw new Error('The server did not return a trip.');
         router.replace(`/itineraries/${result.id}`);
         router.refresh();
         return result;
