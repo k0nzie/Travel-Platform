@@ -26,9 +26,18 @@ async function TripOverview({ id }: { id: string }) {
           title={trip.title}
           back={{ href: '/itineraries', label: 'My trips' }}
           actions={
-            <ButtonLink href={`/itineraries/${id}/settings`} variant="secondary">
-              Trip settings
-            </ButtonLink>
+            <>
+              <ButtonLink href={`/itineraries/${id}/flights`} variant="secondary">
+                Find flights
+              </ButtonLink>
+              <ButtonLink href={`/itineraries/${id}/budget`} variant="secondary">
+                Trip budget
+              </ButtonLink>
+              <ButtonLink href={`/itineraries/${id}/settings`} variant="secondary">
+                Trip settings
+              </ButtonLink>
+              <ButtonLink href={`/itineraries/${id}/edit`}>Plan itinerary</ButtonLink>
+            </>
           }
         />
         <div className="grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
@@ -60,7 +69,11 @@ async function TripOverview({ id }: { id: string }) {
                 ))}
               </ol>
             ) : (
-              <EmptyState title="No days planned" description="Your itinerary will appear here as you plan the trip." />
+              <EmptyState
+                title="No days planned"
+                description="Add the first day to start building your itinerary."
+                action={<ButtonLink href={`/itineraries/${id}/edit`}>Add a day</ButtonLink>}
+              />
             )}
           </div>
           <Card>

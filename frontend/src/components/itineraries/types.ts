@@ -59,6 +59,8 @@ export interface Activity {
   costMinor: number | null;
   costCurrency: string | null;
   images: UploadedImage[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export type BudgetCategory = 'food' | 'accommodation' | 'local_transport' | 'activities';

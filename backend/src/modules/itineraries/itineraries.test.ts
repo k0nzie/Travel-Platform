@@ -83,4 +83,9 @@ test('ITN-18: cross rates through the cache base and rounding to minor units', (
   assert.equal(crossRate(rates, 'USD', 'GBP', 'EUR'), null);
   assert.equal(convertMinor(10000, 0.9), 9000);
   assert.equal(convertMinor(333, 1 / 3), 111);
+  assert.equal(convertMinor(100, 150, 'USD', 'JPY'), 150);
+  assert.equal(convertMinor(150, 1 / 150, 'JPY', 'USD'), 100);
+  assert.equal(convertMinor(100, 0.307, 'USD', 'KWD'), 307);
+  assert.equal(convertMinor(1000, 1.005, 'KWD', 'USD'), 101);
+  assert.equal(convertMinor(0, 150, 'USD', 'JPY'), 0);
 });
