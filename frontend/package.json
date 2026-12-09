@@ -11,6 +11,8 @@
     "api:types": "openapi-typescript http://localhost:4000/api/docs-json -o src/lib/api/schema.d.ts"
   },
   "dependencies": {
+    "@stripe/react-stripe-js": "^8.0.0",
+    "@stripe/stripe-js": "^10.4.0",
     "next": "^15.5.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
