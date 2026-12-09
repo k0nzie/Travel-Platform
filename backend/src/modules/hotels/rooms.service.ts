@@ -6,6 +6,8 @@ import { ProviderType } from '../../common/constants/enums';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { assertModerates } from '../../common/utils/access.util';
 import { parseDateOnly } from '../../common/utils/time.util';
+import { PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { paginate } from '../../common/utils/paginate';
 
 import {
   CreateRoomAvailabilityDto,
@@ -33,6 +35,53 @@ export class RoomsService {
     @InjectModel(Hotel.name)
     private readonly hotels: Model<HotelDocument>,
   ) {}
+
+  /**
+   * HTL-03…06: Every room of the assigned hotel with its schedule, for the moderator dashboard.
+   * Reservation locks stay private; the status calendar (HTL-08) shows bookings per day.
+   */
+  async listRooms(user: AuthUser, hotelId: string, query: PaginationQueryDto) {
+    assertModerates(user, ProviderType.Hotel, hotelId);
+    const page = await paginate<Room & { _id: Types.ObjectId }>(
+      this.rooms,
+      { hotelId: new Types.ObjectId(hotelId) },
+      { page: query.page, limit: query.limit, sort: { roomLabel: 1, _id: 1 } },
+    );
+    return { ...page, items: page.items.map((room) => this.moderatorView(room)) };
+  }
+
+  /** HTL-05/06: One room of the assigned hotel with its availability and blocked ranges. */
+  async getRoom(user: AuthUser, hotelId: string, roomId: string) {
+    assertModerates(user, ProviderType.Hotel, hotelId);
+    const room = await this.rooms
+      .findOne({ _id: new Types.ObjectId(roomId), hotelId: new Types.ObjectId(hotelId) })
+      .lean<Room & { _id: Types.ObjectId }>()
+      .exec();
+    if (!room) throw new NotFoundException('Room not found');
+    return this.moderatorView(room);
+  }
+
+  private moderatorView(room: Room & { _id: Types.ObjectId }) {
+    const byStart = (a: { startDate: string }, b: { startDate: string }) => a.startDate.localeCompare(b.startDate);
+    return {
+      id: String(room._id),
+      hotelId: String(room.hotelId),
+      roomLabel: room.roomLabel,
+      roomType: room.roomType,
+      beds: room.beds,
+      maxOccupancy: room.maxOccupancy,
+      pricePerNightMinor: room.pricePerNightMinor,
+      status: room.status,
+      availabilityRanges: (room.availabilityRanges ?? [])
+        .map((r) => ({ startDate: r.startDate, endDate: r.endDate }))
+        .sort(byStart),
+      blockedRanges: (room.blockedRanges ?? [])
+        .map((r) => ({ startDate: r.startDate, endDate: r.endDate, reason: r.reason ?? null }))
+        .sort(byStart),
+      createdAt: room.createdAt,
+      updatedAt: room.updatedAt,
+    };
+  }
 
   /**
    * HTL-03: Create a room in the assigned hotel.

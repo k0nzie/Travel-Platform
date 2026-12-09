@@ -378,7 +378,7 @@ describe('flight bookings and payments', { concurrency: false }, () => {
           { flightId: String(flights.back._id), cabinClass: 'Business' },
         ],
         passengers: [
-          adult({ extraBags: 1 }),
+          adult({ extraBags: 1, extraBagsWeightKg: 20 }),
           adult({ type: 'child', dateOfBirth: yearsAgo(5) }),
           adult({ type: 'infant', dateOfBirth: yearsAgo(1) }),
         ],
@@ -390,6 +390,22 @@ describe('flight bookings and payments', { concurrency: false }, () => {
     assert.equal(res.body.totalMinor, 42000 + 126000 + 6000);
     assert.equal(res.body.seatCount, 2);
     assert.match(res.body.legs[1].departureLocal, /\+04:00$/);
+    // FLT-21: the summary lists every passenger with their baggage and share of the total.
+    assert.equal(res.body.fareMinor, 42000 + 126000);
+    assert.equal(res.body.baggageMinor, 6000);
+    const [lead, child, infant] = res.body.passengers;
+    assert.deepEqual(
+      [lead.type, lead.extraBags, lead.extraBagsWeightKg, lead.fareMinor, lead.baggageMinor],
+      ['adult', 1, 20, 80000, 6000],
+    );
+    assert.deepEqual([child.fareMinor, child.baggageMinor], [80000, 0]);
+    assert.equal(infant.fareMinor, 8000);
+    assert.equal(
+      res.body.passengers.reduce((s: number, p: any) => s + p.fareMinor + p.baggageMinor, 0),
+      res.body.totalMinor,
+    );
+    assert.equal(lead.passportNumber, undefined);
+    assert.equal(lead.dateOfBirth, undefined);
     assert.equal((await cabin(flights.out)).held, 0);
   });
 
@@ -401,6 +417,10 @@ describe('flight bookings and payments', { concurrency: false }, () => {
       ['more infants than adults', [adult(), infant, infant]],
       ['age does not match type', [adult({ dateOfBirth: yearsAgo(5) })]],
       ['too many bags', [adult({ extraBags: 3 })]],
+      // FLT-19: economy allows 23 kg per bag.
+      ['extra weight over the per-bag limit', [adult({ extraBags: 1, extraBagsWeightKg: 24 })]],
+      ['extra weight without an extra bag', [adult({ extraBagsWeightKg: 5 })]],
+      ['negative extra weight', [adult({ extraBags: 1, extraBagsWeightKg: -1 })]],
       ['unknown country', [adult({ nationality: 'ZZ' })]],
       ['non-Latin name', [adult({ firstName: 'سارة' })]],
       ['ten passengers', Array(10).fill(adult())],

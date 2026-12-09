@@ -9,6 +9,7 @@ import {
   IsIn,
   IsInt,
   IsMongoId,
+  IsNumber,
   IsOptional,
   IsString,
   Length,
@@ -75,6 +76,18 @@ export class PassengerDto {
   @IsInt()
   @Min(0)
   extraBags?: number = 0;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    default: 0,
+    example: 20,
+    description:
+      'FLT-19: total weight in kg of the extra bags; at most extraBags x the cabin weight limit per bag, on every leg',
+  })
+  @IsOptional()
+  @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 1 })
+  @Min(0)
+  extraBagsWeightKg?: number = 0;
 }
 
 export class CreateFlightBookingDto {

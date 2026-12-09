@@ -28,6 +28,10 @@ export class BookingPassenger {
   @Prop({ default: 0, min: 0 })
   extraBags: number;
 
+  /** FLT-19: total weight of the extra bags, within extraBags x the cabin's per-bag limit. */
+  @Prop({ default: 0, min: 0 })
+  extraBagsWeightKg: number;
+
   /** Assigned on confirmation (FLT-23). */
   @Prop()
   ticketNumber?: string;
