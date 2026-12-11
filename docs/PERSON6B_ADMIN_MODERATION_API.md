@@ -18,6 +18,7 @@ Hiding a post or comment excludes it from public blog reads. Deleting a post als
 - `GET /api/admin/accounts?page=1&limit=10&role=user&status=active&q=name-or-email` — paginated account list; each filter is optional.
 - `PATCH /api/admin/accounts/:id/suspend` — suspend a user or moderator; optional body `{ "reason": "..." }`. Existing sessions are revoked.
 - `PATCH /api/admin/accounts/:id/reactivate` — reactivate a suspended user or moderator; optional body `{ "reason": "..." }`.
+- `GET /api/admin/providers/airline?page=1&limit=10&q=name-or-code&status=active` — every airline, including inactive ones (the public list hides them). Use `/api/admin/providers/hotel` for hotels (`q` searches name or city). Each item has `id`, `type`, `name`, `code`, `location`, `status`, `createdAt` and `moderators` (`id`, `name`, `email`, `status`). Used by the admin to reactivate providers and to see who moderates each one; a provider may have several moderators, each moderator manages exactly one provider.
 
 Account status changes are audited and notify the affected account. Admin accounts cannot be suspended through these endpoints. Self-deactivated accounts cannot be reactivated here.
 

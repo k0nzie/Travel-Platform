@@ -488,3 +488,21 @@ The implementation follows the existing shared application at http://localhost:3
 I remain responsible for reviewing, understanding, testing, and explaining all submitted code, including AI-generated contributions.
 
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Omar (Person 6B)
+Tool: Claude
+Related Requirement: ACC-07a, ACC-13, ACC-14, ACC-15, ACC-16, ACC-17, GEN-03, GEN-07, GEN-09, GEN-10
+Prompt: Build the Person 6B admin frontend (accounts, airlines and hotels, reports, bookings, audit log, overview) in Next.js using the shared UI kit, API client and existing admin endpoints. Add a backend endpoint listing all airlines and hotels, including inactive ones and their moderators, for the admin.
+How the output was used: Reviewed the generated pages, components and the new GET /api/admin/providers/:type endpoint, and ran tsc and eslint. Built and tested one page at a time: after each page I ran its workflows in the browser against the shared database before moving on, covering normal use (search, filters, tabs, pagination), confirmation dialogs including cancelling them, invalid input (weak temporary passwords, duplicate airline codes, reversed date ranges) and empty states. Destructive actions were tested only on my own test records and smoke-test data. Issues found during testing (action buttons wrapping, providers not showing their moderators) were fixed before continuing.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Omar (Person 6B)
+Tool: Claude
+Related Requirement: Integration (frontend startup)
+Prompt: Diagnose why the frontend on develop fails with "different slug names for the same dynamic path".
+How the output was used: Identified the conflicting stand-in route app/checkout/[type]/[id] and reported the fix to the team; not included in my branch.
+================================================
