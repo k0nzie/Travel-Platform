@@ -1,4 +1,4 @@
-import { Body, Controller, Param, ParseEnumPipe, Patch, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseEnumPipe, Patch, Query, Req } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { ProviderType, Role } from '../../common/constants/enums';
@@ -6,7 +6,7 @@ import { CurrentUser, Roles } from '../../common/decorators';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
 import { AdminProvidersService } from './admin-providers.service';
-import { ProviderStatusDto } from './dto/provider-status.dto';
+import { ProviderListQueryDto, ProviderStatusDto } from './dto/provider-status.dto';
 
 @ApiTags('Admin')
 @ApiCookieAuth('access_token')
@@ -14,6 +14,15 @@ import { ProviderStatusDto } from './dto/provider-status.dto';
 @Controller('admin/providers')
 export class AdminProvidersController {
   constructor(private readonly providers: AdminProvidersService) {}
+
+  @Get(':type')
+  @ApiParam({ name: 'type', enum: ProviderType })
+  @ApiOperation({
+    summary: 'ACC-13/15: list every airline or hotel, including inactive ones (search by name, filter by status)',
+  })
+  list(@Param('type', new ParseEnumPipe(ProviderType)) type: ProviderType, @Query() query: ProviderListQueryDto) {
+    return this.providers.list(type, query);
+  }
 
   @Patch(':type/:id/deactivate')
   @ApiParam({ name: 'type', enum: ProviderType })
