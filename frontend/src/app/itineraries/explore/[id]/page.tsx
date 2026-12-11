@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
+import { ReportButton } from '@/components/blog/report-button';
 import { CloneItineraryButton } from '@/components/itineraries/public-clone-button';
 import { PublicDay } from '@/components/itineraries/public-day';
 import type { PublicItineraryDetail } from '@/components/itineraries/types';
@@ -76,7 +77,12 @@ export default async function PublicItineraryPage({ params, searchParams }: Deta
           title={trip.title}
           back={{ href: EXPLORE, label: 'Explore trips' }}
           description={trip.description && <span className="whitespace-pre-wrap">{trip.description}</span>}
-          actions={<CloneItineraryButton key={trip.id} id={trip.id} title={trip.title} resume={clone === '1'} />}
+          actions={
+            <>
+              <CloneItineraryButton key={trip.id} id={trip.id} title={trip.title} resume={clone === '1'} />
+              <ReportButton key={`report-${trip.id}`} type="itinerary" id={trip.id} />
+            </>
+          }
         />
         <div className="mb-8 space-y-3 border-y border-line py-4">
           <div className="flex flex-wrap items-center gap-2">
