@@ -1,15 +1,23 @@
-'use client';
-
-import { useParams } from 'next/navigation';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { BookingDetails } from '@/components/booking-details';
+import { Container, PageSection } from '@/components/layout/container';
 
-export default function BookingDetailsPage() {
-  const params = useParams<{ bookingType: string; bookingId: string }>();
-  if (params.bookingType !== 'flight' && params.bookingType !== 'hotel')
-    return (
-      <div className="shell">
-        <div className="alert alert-error">Unknown booking type.</div>
-      </div>
-    );
-  return <BookingDetails bookingType={params.bookingType} bookingId={params.bookingId} />;
+export const metadata: Metadata = { title: 'Booking details', robots: { index: false } };
+
+/** Person 3: one flight booking or hotel reservation (FLT-25, HTL-20). */
+export default async function BookingDetailsPage({
+  params,
+}: {
+  params: Promise<{ bookingType: string; bookingId: string }>;
+}) {
+  const { bookingType, bookingId } = await params;
+  if ((bookingType !== 'flight' && bookingType !== 'hotel') || !/^[a-f\d]{24}$/i.test(bookingId)) notFound();
+  return (
+    <Container>
+      <PageSection>
+        <BookingDetails bookingType={bookingType} bookingId={bookingId} />
+      </PageSection>
+    </Container>
+  );
 }

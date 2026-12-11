@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { Alert, Button, Dialog, Field, Input, useToast } from '@/components/ui';
 import { api } from '@/lib/api/client';
@@ -12,8 +12,14 @@ import type { ItineraryDetail } from './types';
 
 type CloneItineraryInput = components['schemas']['CloneItineraryDto'];
 
-export function CloneItineraryButton({ id, title, resume }: { id: string; title: string; resume: boolean }) {
+/**
+ * "Copy to my trips" (ITN-20). A guest is sent to log in and comes back with ?clone=1, which reopens
+ * the dialog. The parameter is read here in the browser, so the public trip page itself can stay
+ * cached (ISR). Render it inside <Suspense>.
+ */
+export function CloneItineraryButton({ id, title }: { id: string; title: string }) {
   const router = useRouter();
+  const resume = useSearchParams().get('clone') === '1';
   const toast = useToast();
   const { status, user } = useAuth();
   const requireLogin = useRequireLogin();

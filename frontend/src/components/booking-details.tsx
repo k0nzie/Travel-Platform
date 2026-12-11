@@ -1,24 +1,50 @@
 'use client';
 
-import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  Badge,
+  BookingStatusBadge,
+  Button,
+  ButtonLink,
+  Card,
+  CardBody,
+  CardHeader,
+  DetailList,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  Table,
+  TBody,
+  TD,
+  TH,
+  THead,
+  TR,
+  useConfirm,
+  useToast,
+  type Tone,
+} from '@/components/ui';
 import { api } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
-import { useConfirm } from '@/components/ui';
-import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
+import type { BookingStatus } from '@/lib/api/types';
+import { formatDate, formatDuration, formatMoney, formatTime, pluralize } from '@/lib/format';
+
+/**
+ * Person 3: one booking (FLT-23, FLT-25, FLT-26, HTL-17, HTL-20, HTL-21, PAY-03).
+ * Also the confirmation page after payment (confirmation = true).
+ */
 
 type RefundPreview = {
   refundMinor: number;
   currency: string;
   refundPercent?: number;
   reason?: string;
-  tiers?: { minDays: number; refundPercent: number }[];
 };
 type Refund = { id: string; amountMinor: number; status: 'Pending' | 'Refunded' | 'Failed'; reason?: string };
 type Booking = {
   id: string;
   reference: string;
-  status: string;
+  status: BookingStatus;
   totalMinor: number;
   currency: string;
   payment?: { status: string; refunds?: Refund[] } | null;
@@ -45,6 +71,18 @@ type Booking = {
   cancellation?: { refundMinor: number };
 };
 
+const REFUND_TONE: Record<Refund['status'], Tone> = { Pending: 'signal', Refunded: 'success', Failed: 'danger' };
+
+function paymentBadge(status: string): { label: string; tone: Tone } {
+  const s = status.toLowerCase();
+  if (s === 'succeeded' || s === 'paid') return { label: 'Paid', tone: 'success' };
+  if (s.includes('refund')) return { label: 'Refunded', tone: 'info' };
+  if (s.includes('fail')) return { label: 'Failed', tone: 'danger' };
+  return { label: status.replaceAll('_', ' ').replace(/^\w/, (c) => c.toUpperCase()), tone: 'signal' };
+}
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export function BookingDetails({
   bookingType,
   bookingId,
@@ -55,40 +93,32 @@ export function BookingDetails({
   confirmation?: boolean;
 }) {
   const confirm = useConfirm();
+  const toast = useToast();
   const [booking, setBooking] = useState<Booking | null>(null);
   const [preview, setPreview] = useState<RefundPreview | null>(null);
-  const [busy, setBusy] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
 
-  async function refresh() {
-    const result = await api.get<Booking>(`/${bookingType}-bookings/${bookingId}`);
-    setBooking(result);
-  }
+  const load = useCallback(async () => {
+    setBooking(await api.get<Booking>(`/${bookingType}-bookings/${bookingId}`));
+  }, [bookingId, bookingType]);
 
   useEffect(() => {
     let active = true;
-    api
-      .get<Booking>(`/${bookingType}-bookings/${bookingId}`)
-      .then((result) => {
-        if (active) setBooking(result);
-      })
-      .catch((reason) => {
-        if (active) setError(errorMessage(reason));
-      })
-      .finally(() => {
-        if (active) setBusy(false);
-      });
+    setLoading(true);
+    load()
+      .catch((reason) => active && setLoadError(errorMessage(reason)))
+      .finally(() => active && setLoading(false));
     return () => {
       active = false;
     };
-  }, [bookingId, bookingType]);
+  }, [load]);
 
   async function showCancellationPreview() {
     setActionBusy(true);
     setError('');
-    setNotice('');
     try {
       setPreview(await api.get<RefundPreview>(`/${bookingType}-bookings/${bookingId}/cancellation-preview`));
     } catch (reason) {
@@ -99,22 +129,22 @@ export function BookingDetails({
   }
 
   async function cancelBooking() {
-    if (
-      !(await confirm({
-        title: 'Cancel this booking?',
-        description: 'The refund shown above will be processed under the booking policy.',
-        confirmLabel: 'Cancel booking',
-        tone: 'danger',
-      }))
-    )
-      return;
+    if (!booking || !preview) return;
+    const ok = await confirm({
+      title: 'Cancel this booking?',
+      description: `You will get ${formatMoney(preview.refundMinor, preview.currency || booking.currency)} back. This cannot be undone.`,
+      confirmLabel: 'Cancel booking',
+      cancelLabel: 'Keep booking',
+      tone: 'danger',
+    });
+    if (!ok) return;
     setActionBusy(true);
     setError('');
     try {
       await api.post(`/${bookingType}-bookings/${bookingId}/cancel`, {});
-      setNotice('Booking cancelled. Refund processing status is shown below.');
       setPreview(null);
-      await refresh();
+      await load();
+      toast.success('Booking cancelled. Your refund is on its way.');
     } catch (reason) {
       setError(errorMessage(reason));
     } finally {
@@ -122,219 +152,281 @@ export function BookingDetails({
     }
   }
 
-  if (busy)
+  async function downloadTicket() {
+    if (!booking) return;
+    try {
+      await api.download(`/flight-bookings/${bookingId}/e-ticket`, `e-ticket-${booking.reference}.pdf`);
+    } catch (reason) {
+      toast.error(errorMessage(reason));
+    }
+  }
+
+  if (loading) return <LoadingState label="Loading your booking…" />;
+  if (loadError || !booking)
     return (
-      <div className="shell narrow-page">
-        <div className="empty-state">
-          <div className="spinner" />
-          <p>Loading booking…</p>
-        </div>
-      </div>
+      <ErrorState
+        title="This booking could not be shown"
+        message={loadError || 'It may have been removed.'}
+        action={
+          <ButtonLink href="/bookings" variant="secondary">
+            Go to my bookings
+          </ButtonLink>
+        }
+      />
     );
-  if (error && !booking)
-    return (
-      <div className="shell narrow-page">
-        <div className="alert alert-error">{error}</div>
-        <Link className="text-button" href="/bookings">
-          ← Return to My bookings
-        </Link>
-      </div>
-    );
-  if (!booking) return null;
+
+  const legs = booking.legs ?? [];
+  const title =
+    bookingType === 'flight' && legs.length
+      ? `${legs[0].origin.iataCode} → ${legs[0].destination.iataCode}${legs.length === 2 ? ' and back' : ''}`
+      : (booking.hotelName ?? 'Hotel stay');
+  const canTicket = bookingType === 'flight' && (booking.status === 'confirmed' || booking.status === 'completed');
 
   return (
-    <div className="shell details-page">
-      <Link className="back-link" href="/bookings">
-        ← My bookings
-      </Link>
-      {confirmation && (
-        <div className="confirmation-banner">
-          <span className="success-icon small-icon">✓</span>
-          <div>
-            <strong>{booking.status === 'confirmed' ? 'Booking confirmed' : 'Booking details'}</strong>
-            <p>Your reference is ready. Keep it for your trip.</p>
-          </div>
-        </div>
-      )}
-      {error && (
-        <div className="alert alert-error" role="alert">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="alert alert-success" role="status">
-          {notice}
-        </div>
-      )}
-      <div className="page-heading details-heading">
-        <div>
-          <p className="eyebrow">{bookingType === 'flight' ? 'FLIGHT BOOKING' : 'HOTEL RESERVATION'}</p>
-          <h1>{bookingType === 'flight' ? 'Your itinerary' : booking.hotelName}</h1>
-          <p className="page-intro">
-            Reference <strong>{booking.reference}</strong> ·{' '}
-            <span className={`status-pill status-${booking.status}`}>{booking.status.replaceAll('_', ' ')}</span>
-          </p>
-        </div>
-        {bookingType === 'flight' && (
-          <button
-            className="button button-secondary"
-            onClick={() =>
-              api
-                .download(`/flight-bookings/${bookingId}/e-ticket`, `e-ticket-${booking.reference}.pdf`)
-                .catch((reason) => setError(errorMessage(reason)))
+    <>
+      <PageHeader
+        title={title}
+        back={{ href: '/bookings', label: 'My bookings' }}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            Reference <strong className="text-ink">{booking.reference}</strong>
+            <BookingStatusBadge status={booking.status} />
+          </span>
+        }
+        actions={
+          canTicket && (
+            <Button variant="secondary" onClick={() => void downloadTicket()}>
+              Download e-ticket
+            </Button>
+          )
+        }
+      />
+
+      {confirmation &&
+        (booking.status === 'confirmed' ? (
+          <Alert tone="success" title="Booking confirmed" className="mb-6">
+            Keep your reference {booking.reference}.{' '}
+            {bookingType === 'flight' ? 'Your e-ticket is ready to download.' : 'Show it at check-in.'}
+          </Alert>
+        ) : booking.status === 'pending_payment' ? (
+          <Alert
+            tone="signal"
+            title="Your payment is still being confirmed"
+            className="mb-6"
+            action={
+              <Button size="sm" variant="secondary" onClick={() => void load()}>
+                Check again
+              </Button>
             }
           >
-            ↓ Download e-ticket
-          </button>
-        )}
-      </div>
-      <div className="details-grid">
-        <section className="card detail-card">
-          <p className="eyebrow">TRIP DETAILS</p>
+            This usually takes a few seconds.
+          </Alert>
+        ) : null)}
+
+      {error && (
+        <Alert tone="danger" className="mb-6">
+          {error}
+        </Alert>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-6">
           {bookingType === 'flight' ? (
-            <div className="detail-list">
-              {booking.legs?.map((leg, index) => (
-                <div className="flight-detail" key={index}>
-                  <div className="detail-leg-header">
-                    <span>
-                      LEG {index + 1} · {leg.flightNumber}
-                    </span>
-                    <span>{leg.cabinClass}</span>
-                  </div>
-                  <div className="route-points">
-                    <div>
-                      <strong>{leg.origin.iataCode}</strong>
-                      <span>{leg.origin.cityName}</span>
-                      <small>{formatDateTime(leg.departureAt, leg.origin.timezone)}</small>
-                    </div>
-                    <div className="route-line">────────→</div>
-                    <div>
-                      <strong>{leg.destination.iataCode}</strong>
-                      <span>{leg.destination.cityName}</span>
-                      <small>{formatDateTime(leg.arrivalAt, leg.destination.timezone)}</small>
-                    </div>
-                  </div>
-                  <p className="muted">{leg.airlineName}</p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="hotel-stay">
-              <span className="stay-art">⌂</span>
-              <div>
-                <h2>{booking.hotelName}</h2>
-                <p>
-                  {formatDate(booking.checkIn)} to {formatDate(booking.checkOut)} · {booking.nights} night
-                  {booking.nights === 1 ? '' : 's'}
-                </p>
-                <p className="muted">
-                  Check-in {booking.checkInTime} · Check-out {booking.checkOutTime}
-                </p>
-              </div>
-            </div>
-          )}
-          {bookingType === 'hotel' &&
-            booking.rooms?.map((room, index) => (
-              <div className="room-detail" key={index}>
-                <div>
-                  <strong>{room.roomLabel}</strong>
-                  <span>
-                    {room.roomType} · {room.adults} adults
-                    {room.childrenAges.length ? ` · ${room.childrenAges.length} children` : ''}
-                  </span>
-                </div>
-                <strong>{formatMoney(room.totalMinor, booking.currency)}</strong>
-              </div>
-            ))}
-          {bookingType === 'flight' && booking.passengers?.length ? (
-            <div className="passenger-list">
-              <h3>Passengers</h3>
-              {booking.passengers.map((passenger, index) => (
-                <div className="room-detail" key={index}>
-                  <div>
-                    <strong>
-                      {passenger.firstName} {passenger.lastName}
-                    </strong>
-                    <span>
-                      {passenger.type}
-                      {passenger.ticketNumber ? ` · Ticket ${passenger.ticketNumber}` : ''}
-                    </span>
-                  </div>
-                  <span>
-                    {passenger.extraBags} extra bag{passenger.extraBags === 1 ? '' : 's'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : null}
-        </section>
-        <aside className="card detail-card total-card">
-          <p className="eyebrow">PAYMENT SUMMARY</p>
-          <div className="summary-line">
-            <span>Booking total</span>
-            <strong>{formatMoney(booking.totalMinor, booking.currency)}</strong>
-          </div>
-          <div className="summary-line">
-            <span>Payment</span>
-            <span className={`status-pill status-${booking.payment?.status ?? booking.status}`}>
-              {(booking.payment?.status ?? booking.status).replaceAll('_', ' ')}
-            </span>
-          </div>
-          {booking.payment?.refunds?.map((refund) => (
-            <div className="refund-row" key={refund.id}>
-              <span>Refund · {formatMoney(refund.amountMinor, booking.currency)}</span>
-              <strong className={`refund-${refund.status.toLowerCase()}`}>{refund.status}</strong>
-            </div>
-          ))}
-          {booking.cancellation && (
-            <div className="refund-row">
-              <span>Refund due</span>
-              <strong>{formatMoney(booking.cancellation.refundMinor, booking.currency)}</strong>
-            </div>
-          )}
-          {booking.status === 'pending_payment' && (
             <>
-              <div className="summary-divider" />
-              <Link className="button button-primary full-width" href={`/checkout/${bookingType}/${bookingId}`}>
-                Continue checkout
-              </Link>
+              <Card>
+                <CardHeader title={legs.length === 2 ? 'Flights' : 'Flight'} />
+                <CardBody className="flex flex-col divide-y divide-line py-0">
+                  {legs.map((leg, i) => (
+                    <div key={`${leg.flightNumber}-${i}`} className="py-5">
+                      <p className="text-sm text-ink-soft">
+                        {legs.length === 2 ? (i === 0 ? 'Outbound' : 'Return') : 'Flight'}: {leg.airlineName}{' '}
+                        {leg.flightNumber}, {leg.cabinClass}
+                      </p>
+                      <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-end gap-4">
+                        <div>
+                          <p className="font-display text-4xl font-bold">{leg.origin.iataCode}</p>
+                          <p className="text-sm text-ink-soft">{leg.origin.cityName}</p>
+                          <p className="mt-1 font-semibold">{formatTime(leg.departureAt, leg.origin.timezone)}</p>
+                          <p className="text-sm text-ink-soft">
+                            {formatDate(leg.departureAt, { timeZone: leg.origin.timezone })}
+                          </p>
+                        </div>
+                        <p className="pb-6 text-sm text-ink-soft">
+                          {formatDuration(
+                            (new Date(leg.arrivalAt).getTime() - new Date(leg.departureAt).getTime()) / 60000,
+                          )}
+                        </p>
+                        <div className="text-right">
+                          <p className="font-display text-4xl font-bold">{leg.destination.iataCode}</p>
+                          <p className="text-sm text-ink-soft">{leg.destination.cityName}</p>
+                          <p className="mt-1 font-semibold">{formatTime(leg.arrivalAt, leg.destination.timezone)}</p>
+                          <p className="text-sm text-ink-soft">
+                            {formatDate(leg.arrivalAt, { timeZone: leg.destination.timezone })}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="mt-3 text-sm text-ink-faint">Times are local at each airport.</p>
+                    </div>
+                  ))}
+                </CardBody>
+              </Card>
+
+              {!!booking.passengers?.length && (
+                <section>
+                  <h2 className="mb-3 text-xl font-semibold">Passengers</h2>
+                  <Table>
+                    <THead>
+                      <tr>
+                        <TH>Name</TH>
+                        <TH>Type</TH>
+                        <TH>Ticket number</TH>
+                        <TH className="text-right">Extra bags</TH>
+                      </tr>
+                    </THead>
+                    <TBody>
+                      {booking.passengers.map((p, i) => (
+                        <TR key={i}>
+                          <TD className="font-semibold">
+                            {p.firstName} {p.lastName}
+                          </TD>
+                          <TD>{capitalize(p.type)}</TD>
+                          <TD>{p.ticketNumber ?? '—'}</TD>
+                          <TD className="text-right">{p.extraBags}</TD>
+                        </TR>
+                      ))}
+                    </TBody>
+                  </Table>
+                </section>
+              )}
             </>
-          )}
-          {booking.status === 'confirmed' && !confirmation && (
+          ) : (
             <>
-              <div className="summary-divider" />
-              <p className="muted small">Cancellation availability and refund amounts depend on the saved policy.</p>
-              {!preview ? (
-                <button
-                  className="button button-secondary full-width"
-                  disabled={actionBusy}
-                  onClick={showCancellationPreview}
-                >
-                  {actionBusy ? 'Checking policy…' : 'Preview cancellation refund'}
-                </button>
-              ) : (
-                <div className="cancel-preview">
-                  <p className="eyebrow">REFUND PREVIEW</p>
-                  <strong className="preview-amount">
-                    {formatMoney(preview.refundMinor, preview.currency || booking.currency)}
-                  </strong>
-                  {typeof preview.refundPercent === 'number' && (
-                    <p>{preview.refundPercent}% of the booking total under the cancellation policy.</p>
-                  )}
-                  <div className="preview-actions">
-                    <button className="button button-danger" disabled={actionBusy} onClick={cancelBooking}>
-                      {actionBusy ? 'Cancelling…' : 'Confirm cancellation'}
-                    </button>
-                    <button className="text-button" onClick={() => setPreview(null)}>
-                      Keep booking
-                    </button>
-                  </div>
-                </div>
+              <Card>
+                <CardHeader title="Your stay" />
+                <CardBody>
+                  <DetailList
+                    items={[
+                      {
+                        label: 'Check-in',
+                        value: `${formatDate(booking.checkIn)}${booking.checkInTime ? `, from ${booking.checkInTime}` : ''}`,
+                      },
+                      {
+                        label: 'Check-out',
+                        value: `${formatDate(booking.checkOut)}${booking.checkOutTime ? `, by ${booking.checkOutTime}` : ''}`,
+                      },
+                      { label: 'Nights', value: booking.nights ?? '—' },
+                      { label: 'Guests', value: booking.guestCount ?? '—' },
+                    ]}
+                  />
+                </CardBody>
+              </Card>
+              {!!booking.rooms?.length && (
+                <section>
+                  <h2 className="mb-3 text-xl font-semibold">Rooms</h2>
+                  <Table>
+                    <THead>
+                      <tr>
+                        <TH>Room</TH>
+                        <TH>Type</TH>
+                        <TH>Guests</TH>
+                        <TH className="text-right">Total</TH>
+                      </tr>
+                    </THead>
+                    <TBody>
+                      {booking.rooms.map((r, i) => (
+                        <TR key={i}>
+                          <TD className="font-semibold">{r.roomLabel}</TD>
+                          <TD>{r.roomType}</TD>
+                          <TD>
+                            {pluralize(r.adults, 'adult')}
+                            {r.childrenAges.length ? `, ${pluralize(r.childrenAges.length, 'child', 'children')}` : ''}
+                          </TD>
+                          <TD className="text-right">{formatMoney(r.totalMinor, booking.currency)}</TD>
+                        </TR>
+                      ))}
+                    </TBody>
+                  </Table>
+                </section>
               )}
             </>
           )}
+        </div>
+
+        <aside className="flex flex-col gap-6 lg:sticky lg:top-24">
+          <Card>
+            <CardHeader title="Payment" />
+            <CardBody className="flex flex-col gap-4">
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="text-ink-soft">Total</span>
+                <span className="text-2xl font-semibold">{formatMoney(booking.totalMinor, booking.currency)}</span>
+              </div>
+              {booking.payment && (
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-ink-soft">Payment</span>
+                  <Badge tone={paymentBadge(booking.payment.status).tone}>
+                    {paymentBadge(booking.payment.status).label}
+                  </Badge>
+                </div>
+              )}
+              {booking.payment?.refunds?.map((refund) => (
+                <div key={refund.id} className="flex items-center justify-between gap-4">
+                  <span className="text-ink-soft">Refund of {formatMoney(refund.amountMinor, booking.currency)}</span>
+                  <Badge tone={REFUND_TONE[refund.status]}>{refund.status}</Badge>
+                </div>
+              ))}
+              {booking.cancellation && !booking.payment?.refunds?.length && (
+                <div className="flex items-baseline justify-between gap-4">
+                  <span className="text-ink-soft">Refund due</span>
+                  <span className="font-semibold">
+                    {formatMoney(booking.cancellation.refundMinor, booking.currency)}
+                  </span>
+                </div>
+              )}
+
+              {booking.status === 'pending_payment' && (
+                <ButtonLink href={`/checkout/${bookingType}/${bookingId}`} block>
+                  Continue to checkout
+                </ButtonLink>
+              )}
+
+              {booking.status === 'confirmed' && !confirmation && (
+                <div className="border-t border-line pt-4">
+                  {!preview ? (
+                    <Button
+                      variant="secondary"
+                      block
+                      loading={actionBusy}
+                      onClick={() => void showCancellationPreview()}
+                    >
+                      See refund if I cancel
+                    </Button>
+                  ) : (
+                    <div className="flex flex-col gap-3">
+                      <div>
+                        <p className="text-sm text-ink-soft">If you cancel now you get back</p>
+                        <p className="font-display text-3xl font-bold">
+                          {formatMoney(preview.refundMinor, preview.currency || booking.currency)}
+                        </p>
+                        {typeof preview.refundPercent === 'number' && (
+                          <p className="text-sm text-ink-soft">
+                            {`${preview.refundPercent}% of the total, under the ${bookingType === 'flight' ? 'airline' : 'hotel'}’s cancellation policy.`}
+                          </p>
+                        )}
+                      </div>
+                      <Button variant="danger" block loading={actionBusy} onClick={() => void cancelBooking()}>
+                        Cancel booking
+                      </Button>
+                      <Button variant="ghost" block onClick={() => setPreview(null)}>
+                        Keep booking
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardBody>
+          </Card>
         </aside>
       </div>
-    </div>
+    </>
   );
 }
