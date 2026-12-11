@@ -6,7 +6,7 @@ import { Media, MediaSchema } from './schemas/media.schema';
 /**
  * Global. No controller of its own: each feature exposes its own upload route
  * (e.g. POST /api/posts/:id/images) after checking ownership, then calls MediaService.
- * Files are served statically at /uploads/... (see AppModule).
+ * Public files are served at /uploads/... (see AppModule). Activity reads are authorized by the itinerary module.
  */
 @Global()
 @Module({

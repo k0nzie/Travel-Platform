@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { AccountStatus, Role } from '../../common/constants/enums';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { assertOwner } from '../../common/utils/access.util';
 import { parseDateOnly } from '../../common/utils/time.util';
@@ -62,6 +63,15 @@ export class ItineraryItemsService {
     const day = it.days.id(dayId);
     if (!day) throw new NotFoundException('Day not found in this itinerary');
     return day;
+  }
+
+  private async canReadTripContent(itinerary: Pick<Itinerary, 'ownerId' | 'visibility' | 'hidden'>, user?: AuthUser) {
+    const viewer = user?.mustChangePassword ? undefined : user;
+    if (viewer?.id === String(itinerary.ownerId)) return true;
+    if (itinerary.visibility !== ItineraryVisibility.Public || (itinerary.hidden && viewer?.role !== Role.Admin)) {
+      return false;
+    }
+    return Boolean(await this.users.exists({ _id: itinerary.ownerId, status: { $ne: AccountStatus.Deactivated } }));
   }
 
   /** Bumps the itinerary's updatedAt so "my itineraries" sorts by latest change. */
@@ -150,6 +160,23 @@ export class ItineraryItemsService {
   }
 
   // ---------- activity images (ITN-12, GEN-08) ----------
+
+  async readActivityImage(filename: string, user?: AuthUser) {
+    const photo = await this.media.findActivityImage(filename);
+    const activity = await this.activities.findById(photo.ownerId).select('itineraryId dayId').lean().exec();
+    if (!activity) throw new NotFoundException('Image not found');
+
+    const itinerary = await this.itineraries
+      .findOne({ _id: activity.itineraryId, 'days._id': activity.dayId })
+      .select('ownerId visibility hidden')
+      .lean()
+      .exec();
+    if (!itinerary || !(await this.canReadTripContent(itinerary, user))) {
+      throw new NotFoundException('Image not found');
+    }
+
+    return this.media.streamActivityImage(filename, photo);
+  }
 
   async addImages(user: AuthUser, id: string, files: Express.Multer.File[]) {
     const activity = await this.ownedActivity(user, id);
@@ -321,10 +348,8 @@ export class ItineraryItemsService {
    */
   async budgetSummary(user: AuthUser | undefined, itineraryId: string, currency?: string) {
     const it = Types.ObjectId.isValid(itineraryId) ? await this.itineraries.findById(itineraryId).lean().exec() : null;
-    if (!it) throw new NotFoundException('Itinerary not found');
-    // GEN-10: hidden itineraries are visible only to their owner (and admins).
-    if (it.visibility !== ItineraryVisibility.Public || it.hidden) {
-      assertOwner(it.ownerId, user, { allowAdmin: true, resource: 'Itinerary' });
+    if (!it || !(await this.canReadTripContent(it, user))) {
+      throw new NotFoundException('Itinerary not found');
     }
 
     let display = currency ?? it.budgetCurrency;

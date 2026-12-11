@@ -19,6 +19,7 @@ import { FlightsModule } from './modules/flights/flights.module';
 import { HotelsModule } from './modules/hotels/hotels.module';
 import { HotelBookingsModule } from './modules/hotel-bookings/hotel-bookings.module';
 import { MediaModule } from './modules/media/media.module';
+import { MediaOwnerType } from './modules/media/schemas/media.schema';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ReferenceDataModule } from './modules/reference-data/reference-data.module';
@@ -26,6 +27,8 @@ import { UsersModule } from './modules/users/users.module';
 import { BlogModule } from './modules/blog/blog.module';
 import { ItinerariesModule } from './modules/itineraries/itineraries.module';
 import { ExchangeRatesModule } from './modules/exchange-rates/exchange-rates.module';
+
+const publiclyServedMedia = [MediaOwnerType.Post, MediaOwnerType.Hotel, MediaOwnerType.AirlineLogo];
 
 @Module({
   imports: [
@@ -46,14 +49,15 @@ import { ExchangeRatesModule } from './modules/exchange-rates/exchange-rates.mod
     // Cron jobs (hold expiry FLT-22 / HTL-18, "Departed" / "Completed" status updates, daily FX refresh).
     ScheduleModule.forRoot(),
 
-    // GEN-08: uploaded images are served at /uploads/<type>/<file>
-    ServeStaticModule.forRoot({
-      rootPath: resolve(process.env.UPLOAD_DIR ?? 'uploads'),
-      serveRoot: '/uploads',
-      serveStaticOptions: {
-        index: false,
-        fallthrough: false,
-      },
+    // Mount separate public roots so static serving cannot reach private activity files.
+    ServeStaticModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        publiclyServedMedia.map((type) => ({
+          rootPath: resolve(config.get<string>('uploads.dir'), type),
+          serveRoot: `/uploads/${type}`,
+          serveStaticOptions: { index: false, fallthrough: false, redirect: false },
+        })),
     }),
 
     // ---- Person 1: foundation + shared services ----

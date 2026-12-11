@@ -3,12 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import cookieParser from 'cookie-parser';
 import { mkdirSync } from 'fs';
 import { resolve } from 'path';
 import { AppModule } from './app.module';
-import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
-import { buildValidationPipe } from './common/pipes/validation';
+import { configureHttp } from './http-app';
 
 async function bootstrap() {
   // rawBody: needed by the Stripe webhook (PAY-01) to verify signatures.
@@ -16,12 +14,7 @@ async function bootstrap() {
   const config = app.get(ConfigService);
   mkdirSync(resolve(config.get<string>('uploads.dir')), { recursive: true });
 
-  app.setGlobalPrefix('api');
-  app.use(cookieParser());
-  app.set('trust proxy', 1);
-  app.enableCors({ origin: config.get<string>('frontendUrl'), credentials: true });
-  app.useGlobalPipes(buildValidationPipe());
-  app.useGlobalFilters(new AllExceptionsFilter());
+  configureHttp(app);
   app.enableShutdownHooks();
 
   const swaggerConfig = new DocumentBuilder()

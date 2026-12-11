@@ -24,7 +24,7 @@ export class Media {
   @Prop({ type: MongooseSchema.Types.ObjectId, required: true })
   ownerId: Types.ObjectId;
 
-  /** Public URL path, e.g. "/uploads/post/6f1c...e2.jpg" */
+  /** HTTP URL, e.g. "/uploads/post/6f1c...e2.jpg". Activity image reads enforce trip access. */
   @Prop({ required: true })
   url: string;
 
@@ -50,3 +50,4 @@ export class Media {
 export type MediaDocument = HydratedDocument<Media>;
 export const MediaSchema = SchemaFactory.createForClass(Media);
 MediaSchema.index({ ownerType: 1, ownerId: 1, createdAt: 1 });
+MediaSchema.index({ storagePath: 1 });
