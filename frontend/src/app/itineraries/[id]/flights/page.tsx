@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { FlightResults } from '@/components/flights/flight-results';
-import { passengersFrom } from '@/components/flights/format';
+import { bookingHref, passengersFrom } from '@/components/flights/format';
+import { SelectOfferButton } from '@/components/flights/select-offer-button';
 import type { FlightOffer } from '@/components/flights/types';
 import { FlightContextForm, type ContextFlightValues } from '@/components/itineraries/flight-context-form';
 import { getItinerary } from '@/components/itineraries/private-data';
@@ -152,7 +153,18 @@ async function TripFlights({ id, params }: { id: string; params: Params }) {
                 <FlightResults
                   offers={result.results.items}
                   passengers={passengers}
-                  detailsHref={(flight) => `/flights/${flight.id}${buildQuery({ ...passengers })}`}
+                  action={(offer) => (
+                    <SelectOfferButton
+                      offer={offer}
+                      passengers={passengers}
+                      label={offer.inbound ? 'Select round trip' : 'Select flight'}
+                    />
+                  )}
+                  detailsHref={(flight, offer) => {
+                    const context = new URLSearchParams(bookingHref(offer, passengers).split('?')[1]);
+                    context.set('itinerarySearch', pageHref(page));
+                    return `/flights/${flight.id}?${context}`;
+                  }}
                   empty={
                     <EmptyState
                       title="No flights found"

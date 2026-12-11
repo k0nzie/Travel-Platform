@@ -31,7 +31,7 @@ export function FlightResults({
   /** The button on each result, e.g. "Select" (booking) or "Add to itinerary". */
   action?: (offer: FlightOffer) => ReactNode;
   /** Links each flight number to its details page. */
-  detailsHref?: (flight: FlightOffer['outbound']) => string;
+  detailsHref?: (flight: FlightOffer['outbound'], offer: FlightOffer) => string;
   /** What to show when nothing matches (GEN-04). */
   empty?: ReactNode;
 }) {
@@ -99,7 +99,7 @@ export function FlightResults({
                         )}
                         {detailsHref && (
                           <Link
-                            href={detailsHref(flight)}
+                            href={detailsHref(flight, offer)}
                             className="ml-auto text-sm font-semibold text-brand hover:underline"
                           >
                             Flight details<span className="sr-only"> for {flight.flightNumber}</span>

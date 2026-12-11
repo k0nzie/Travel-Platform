@@ -44,17 +44,45 @@ export default async function FlightDetailsPage({
   if (!flight) notFound();
 
   const raw = await searchParams;
-  const passengers = passengersFrom(
-    Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])),
-  );
+  const query = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
+  const passengers = passengersFrom(query);
   const seated = passengers.adults + passengers.children;
   const bookable = flight.status === 'Scheduled';
+  const itinerarySearch = /^\/itineraries\/[a-f0-9]{24}\/flights(?:\?|$)/i.test(query.itinerarySearch ?? '')
+    ? query.itinerarySearch
+    : undefined;
+  const wantsReturn = Boolean(itinerarySearch && query.inbound);
+  const isReturnLeg = wantsReturn && flight.id === query.inbound;
+  const otherId = isReturnLeg ? query.outbound : query.inbound;
+  const otherFlight =
+    wantsReturn && otherId && otherId !== flight.id && (isReturnLeg || flight.id === query.outbound)
+      ? await loadFlight(otherId)
+      : null;
+  const otherCabin = otherFlight?.cabins.find(
+    ({ cabin, available }) => cabin === (isReturnLeg ? query.outboundCabin : query.inboundCabin) && available >= seated,
+  );
+  const outbound = isReturnLeg ? otherFlight : flight;
+  const inbound = isReturnLeg ? flight : otherFlight;
+  const pairedLeg =
+    otherFlight?.status === 'Scheduled' &&
+    otherCabin &&
+    outbound &&
+    inbound &&
+    outbound.origin === inbound.destination &&
+    outbound.destination === inbound.origin &&
+    Date.parse(outbound.arrivalAt) <= Date.parse(inbound.departureAt)
+      ? { ...otherFlight, cabins: [otherCabin] }
+      : undefined;
+  const incompleteOffer = wantsReturn && !pairedLeg;
 
   return (
     <Container>
       <PageSection>
         <PageHeader
-          back={{ href: '/flights', label: 'Search flights' }}
+          back={{
+            href: itinerarySearch ?? '/flights',
+            label: itinerarySearch ? 'Itinerary flights' : 'Search flights',
+          }}
           title={`${flight.origin} to ${flight.destination}`}
           description={`${flight.airline?.name ?? 'Airline'} ${flight.flightNumber}`}
           actions={<FlightStatusBadge status={flight.status} />}
@@ -65,6 +93,12 @@ export default async function FlightDetailsPage({
             {flight.status === 'Cancelled'
               ? 'The airline has cancelled this flight. It can no longer be booked.'
               : 'This flight has departed and can no longer be booked.'}
+          </Alert>
+        )}
+        {incompleteOffer && (
+          <Alert tone="signal" className="mb-6">
+            The other leg of this round trip is no longer available with the selected cabin. Return to itinerary flights
+            to choose another offer.
           </Alert>
         )}
 
@@ -114,6 +148,11 @@ export default async function FlightDetailsPage({
               <TBody>
                 {flight.cabins.map((cabin) => {
                   const enough = cabin.available >= seated;
+                  const selectedLeg = { ...flight, cabins: [cabin] };
+                  const offer =
+                    isReturnLeg && pairedLeg
+                      ? { outbound: pairedLeg, inbound: selectedLeg }
+                      : { outbound: selectedLeg, inbound: pairedLeg };
                   return (
                     <TR key={cabin.id}>
                       <TD className="font-semibold">{cabin.cabin}</TD>
@@ -133,15 +172,17 @@ export default async function FlightDetailsPage({
                           : 'None'}
                       </TD>
                       <TD className="w-40 text-right">
-                        {bookable && enough ? (
+                        {bookable && enough && !incompleteOffer ? (
                           <SelectOfferButton
-                            offer={{ outbound: { ...flight, cabins: [cabin] } }}
+                            offer={offer}
                             passengers={passengers}
-                            label="Book"
+                            label={pairedLeg ? 'Book round trip' : 'Book'}
                           />
                         ) : (
                           <span className="text-sm text-ink-soft">
-                            {bookable ? `Not enough seats for ${pluralize(seated, 'passenger')}` : 'Unavailable'}
+                            {bookable && !incompleteOffer
+                              ? `Not enough seats for ${pluralize(seated, 'passenger')}`
+                              : 'Unavailable'}
                           </span>
                         )}
                       </TD>
