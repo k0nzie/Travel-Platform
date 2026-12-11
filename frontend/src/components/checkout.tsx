@@ -1,12 +1,35 @@
 'use client';
 
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
-import { loadStripe, type Stripe as StripeClient } from '@stripe/stripe-js';
-import Link from 'next/link';
+import { loadStripe } from '@stripe/stripe-js';
 import { useEffect, useState } from 'react';
+import {
+  Alert,
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  CardBody,
+  CardHeader,
+  CheckCircleIcon,
+  Checkbox,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  type Tone,
+} from '@/components/ui';
 import { api } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDateTime, formatMoney } from '@/lib/format';
+import { PolicySummary } from './bookings/policy-summary';
+
+/**
+ * Person 3: the shared checkout for flights and hotels (FLT-22, HTL-18, PAY-01, PAY-02).
+ * 1. Show the held booking and its policies; the traveller must accept them (PAY-02).
+ * 2. Start a Stripe PaymentIntent and collect the card with Stripe's Payment Element (PAY-01).
+ * 3. After Stripe succeeds, sync with the backend, which confirms the booking.
+ * The hold countdown comes from the server's holdExpiresAt.
+ */
 
 type BookingType = 'flight' | 'hotel';
 type CheckoutInfo = {
@@ -24,9 +47,27 @@ type PaymentIntentInfo = {
   holdExpiresAt: string;
 };
 
-const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
-  ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
-  : Promise.resolve(null as unknown as StripeClient | null);
+const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+const stripePromise = publishableKey ? loadStripe(publishableKey) : null;
+
+/** Stripe's card form, styled with our tokens so it matches the rest of the page. */
+const stripeAppearance = {
+  theme: 'stripe' as const,
+  variables: {
+    colorPrimary: '#0b7a75',
+    colorText: '#13233a',
+    colorDanger: '#b42318',
+    borderRadius: '8px',
+    fontFamily: 'Barlow, system-ui, sans-serif',
+  },
+};
+
+function paymentTone(status: string): Tone {
+  const s = status.toLowerCase();
+  if (s.includes('fail')) return 'danger';
+  if (s.includes('confirmed')) return 'success';
+  return 'signal';
+}
 
 export function Checkout({ bookingType, bookingId }: { bookingType: BookingType; bookingId: string }) {
   const [checkout, setCheckout] = useState<CheckoutInfo | null>(null);
@@ -35,19 +76,19 @@ export function Checkout({ bookingType, bookingId }: { bookingType: BookingType;
   const [remaining, setRemaining] = useState(0);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [paymentStatus, setPaymentStatus] = useState('');
+
+  const noun = bookingType === 'flight' ? 'seats' : 'rooms';
+  const searchHref = bookingType === 'flight' ? '/flights' : '/hotels';
 
   useEffect(() => {
     let active = true;
     api
       .get<CheckoutInfo>(`/bookings/${bookingType}/${bookingId}/policies`)
-      .then((data) => {
-        if (active) setCheckout(data);
-      })
-      .catch((reason) => {
-        if (active) setError(errorMessage(reason));
-      });
+      .then((data) => active && setCheckout(data))
+      .catch((reason) => active && setLoadError(errorMessage(reason)));
     return () => {
       active = false;
     };
@@ -62,16 +103,16 @@ export function Checkout({ bookingType, bookingId }: { bookingType: BookingType;
     return () => window.clearInterval(timer);
   }, [checkout?.holdExpiresAt]);
 
-  const timerText = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`;
+  const timerText = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
+  const expired = !!checkout && remaining <= 0;
 
   async function startPayment() {
-    if (!checkout || !accepted || remaining <= 0) return;
+    if (!checkout || !accepted || expired) return;
     setBusy(true);
     setError('');
     try {
       await api.post(`/bookings/${bookingType}/${bookingId}/accept-policies`, { accept: true });
-      const next = await api.post<PaymentIntentInfo>('/payments', { bookingType, bookingId });
-      setIntent(next);
+      setIntent(await api.post<PaymentIntentInfo>('/payments', { bookingType, bookingId }));
     } catch (reason) {
       setError(errorMessage(reason));
     } finally {
@@ -95,174 +136,170 @@ export function Checkout({ bookingType, bookingId }: { bookingType: BookingType;
 
   if (done) {
     return (
-      <section className="card success-card">
-        <div className="success-icon">✓</div>
-        <p className="eyebrow">PAYMENT CONFIRMED</p>
-        <h1>You’re all set.</h1>
-        <p>
-          Your booking reference is <strong>{checkout?.reference}</strong>.
-        </p>
-        <div className="hero-actions">
-          <Link className="button button-primary" href={`/confirmation/${bookingType}/${bookingId}`}>
-            View confirmation
-          </Link>
-          <Link className="button button-secondary" href="/bookings">
-            My bookings
-          </Link>
-        </div>
-      </section>
+      <Card className="mx-auto max-w-xl text-center">
+        <CardBody className="flex flex-col items-center py-10">
+          <span className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
+            <CheckCircleIcon className="size-7" />
+          </span>
+          <h1 className="mt-5 font-display text-4xl font-bold">Payment confirmed</h1>
+          <p className="mt-2 text-ink-soft">
+            Your booking <strong className="text-ink">{checkout?.reference}</strong> is confirmed. We have also sent it
+            to your notifications.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <ButtonLink href={`/confirmation/${bookingType}/${bookingId}`}>View confirmation</ButtonLink>
+            <ButtonLink href="/bookings" variant="secondary">
+              My bookings
+            </ButtonLink>
+          </div>
+        </CardBody>
+      </Card>
     );
   }
 
   return (
-    <div className="checkout-layout">
-      <section className="card checkout-main">
-        <Link className="back-link" href="/bookings">
-          ← My bookings
-        </Link>
-        <p className="eyebrow">SECURE CHECKOUT</p>
-        <h1>Complete your {bookingType} booking</h1>
-        {error && (
-          <div className="alert alert-error" role="alert">
-            {error}
-          </div>
-        )}
-        {!checkout && !error && <p className="muted">Loading booking details…</p>}
-        {checkout && (
-          <>
-            <div className={`hold-banner ${remaining === 0 ? 'hold-expired' : ''}`}>
-              <span className="hold-pulse" />
-              {remaining > 0 ? (
-                <>
-                  Your hold expires in <strong>{timerText}</strong>
-                </>
-              ) : (
-                <strong>This hold has expired. Return to booking and choose availability again.</strong>
-              )}
-            </div>
-            <h2>Booking policies</h2>
-            <PolicyList policies={checkout.policies} />
-            <label className="accept-row">
-              <input
-                type="checkbox"
-                checked={accepted}
-                onChange={(e) => setAccepted(e.target.checked)}
-                disabled={remaining <= 0 || !!intent}
-              />
-              <span>I have read and accept the booking and cancellation policies.</span>
-            </label>
-            {!intent && (
-              <button
-                className="button button-primary full-width"
-                onClick={startPayment}
-                disabled={busy || !accepted || remaining <= 0}
+    <>
+      <PageHeader
+        title="Checkout"
+        description={`Read the policies, accept them, then pay to confirm your ${bookingType === 'flight' ? 'flight' : 'hotel stay'}.`}
+        back={{ href: '/bookings', label: 'My bookings' }}
+      />
+
+      {loadError ? (
+        <ErrorState
+          title="This booking cannot be paid"
+          message={loadError}
+          action={
+            <ButtonLink href="/bookings" variant="secondary">
+              Go to my bookings
+            </ButtonLink>
+          }
+        />
+      ) : !checkout ? (
+        <LoadingState label="Loading your booking…" />
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
+          <div className="flex min-w-0 flex-col gap-6">
+            {expired ? (
+              <Alert
+                tone="danger"
+                title="This hold has expired"
+                action={
+                  <ButtonLink href={searchHref} size="sm" variant="secondary">
+                    Search again
+                  </ButtonLink>
+                }
               >
-                {busy
-                  ? 'Preparing secure payment…'
-                  : `Continue to pay ${formatMoney(checkout.amountMinor, checkout.currency)}`}
-              </button>
+                The {noun} were released. Search again to make a new booking.
+              </Alert>
+            ) : (
+              <Alert tone="signal" title={`Your ${noun} are held for ${timerText}`}>
+                Pay before the timer ends, or the {noun} go back on sale.
+              </Alert>
             )}
-            {intent && (
-              <>
-                <div className="payment-heading">
-                  <div>
-                    <h2>Payment details</h2>
-                    <p className="muted">Your card information is collected securely by Stripe.</p>
-                  </div>
-                  {paymentStatus && <span className="status-pill">{paymentStatus}</span>}
-                </div>
-                {stripePromise ? (
-                  <Elements
-                    key={intent.clientSecret}
-                    stripe={stripePromise}
-                    options={{
-                      clientSecret: intent.clientSecret,
-                      appearance: {
-                        theme: 'stripe',
-                        variables: {
-                          colorPrimary: '#135c52',
-                          borderRadius: '12px',
-                          fontFamily: 'Inter, Arial, sans-serif',
-                        },
-                      },
-                    }}
+
+            <Card>
+              <CardHeader
+                title="Policies"
+                description="The rules that apply to this booking. Accept them to continue."
+              />
+              <CardBody className="flex flex-col gap-5">
+                <PolicySummary bookingType={bookingType} policies={checkout.policies} currency={checkout.currency} />
+                <Checkbox
+                  label="I have read and accept the baggage, cancellation and booking policies"
+                  checked={accepted}
+                  onChange={(e) => setAccepted(e.target.checked)}
+                  disabled={expired || !!intent}
+                />
+                {!intent && (
+                  <Button
+                    size="lg"
+                    block
+                    loading={busy}
+                    disabled={!accepted || expired}
+                    onClick={() => void startPayment()}
                   >
-                    <StripePayment
-                      paymentId={intent.paymentId}
-                      onPaid={() => setDone(true)}
-                      onStatus={setPaymentStatus}
-                      onError={setError}
-                    />
-                  </Elements>
-                ) : (
-                  <div className="alert alert-error">
-                    Add your Stripe publishable key to <code>frontend/.env.local</code> to enable card payment.
-                  </div>
+                    Continue to payment
+                  </Button>
                 )}
-                {paymentStatus.toLowerCase().includes('fail') && (
-                  <button className="button button-secondary" disabled={busy || remaining <= 0} onClick={retryPayment}>
-                    {busy ? 'Retrying…' : 'Retry payment'}
-                  </button>
-                )}
-              </>
+              </CardBody>
+            </Card>
+
+            {intent && (
+              <Card>
+                <CardHeader
+                  title="Payment"
+                  description="Your card details go straight to Stripe. We never see or store them."
+                  actions={paymentStatus && <Badge tone={paymentTone(paymentStatus)}>{paymentStatus}</Badge>}
+                />
+                <CardBody className="flex flex-col gap-4">
+                  {stripePromise ? (
+                    <Elements
+                      key={intent.clientSecret}
+                      stripe={stripePromise}
+                      options={{ clientSecret: intent.clientSecret, appearance: stripeAppearance }}
+                    >
+                      <StripePayment
+                        paymentId={intent.paymentId}
+                        amountLabel={formatMoney(intent.amountMinor, intent.currency)}
+                        disabled={expired}
+                        onPaid={() => setDone(true)}
+                        onStatus={setPaymentStatus}
+                        onError={setError}
+                      />
+                    </Elements>
+                  ) : (
+                    <Alert tone="danger" title="Card payment is not set up">
+                      Add <code>NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY</code> to <code>frontend/.env.local</code> and
+                      restart the frontend.
+                    </Alert>
+                  )}
+                  {paymentStatus.toLowerCase().includes('fail') && (
+                    <Button variant="secondary" loading={busy} disabled={expired} onClick={() => void retryPayment()}>
+                      Try again
+                    </Button>
+                  )}
+                </CardBody>
+              </Card>
             )}
-          </>
-        )}
-      </section>
-      <aside className="card checkout-summary">
-        <p className="eyebrow">YOUR RESERVATION</p>
-        <p className="reference-label">Reference</p>
-        <h2>{checkout?.reference ?? '—'}</h2>
-        <div className="summary-divider" />
-        <div className="summary-line">
-          <span>Total due</span>
-          <strong>{checkout ? formatMoney(checkout.amountMinor, checkout.currency) : '—'}</strong>
+
+            {error && <Alert tone="danger">{error}</Alert>}
+          </div>
+
+          <aside className="lg:sticky lg:top-24">
+            <Card>
+              <CardBody>
+                <p className="text-sm text-ink-soft">Booking reference</p>
+                <p className="font-display text-3xl font-bold tracking-wide">{checkout.reference}</p>
+                <div className="my-4 border-t-2 border-dashed border-line" />
+                <div className="flex items-baseline justify-between gap-4">
+                  <span className="text-ink-soft">Total to pay</span>
+                  <span className="text-2xl font-semibold">{formatMoney(checkout.amountMinor, checkout.currency)}</span>
+                </div>
+                <p className="mt-3 text-sm text-ink-soft">
+                  Held until {formatDateTime(checkout.holdExpiresAt)}. The price was calculated by the server and is
+                  checked again before payment.
+                </p>
+              </CardBody>
+            </Card>
+          </aside>
         </div>
-        <p className="summary-footnote">
-          Price is held until {formatDate(checkout?.holdExpiresAt)}. The server validates your reservation before
-          payment.
-        </p>
-      </aside>
-    </div>
+      )}
+    </>
   );
-}
-
-function PolicyList({ policies }: { policies: unknown }) {
-  const rows = flattenPolicy(policies);
-  if (!rows.length) return <p className="muted policy-empty">No additional provider policy details were supplied.</p>;
-  return (
-    <ul className="policy-list">
-      {rows.map(([name, value], index) => (
-        <li key={`${name}-${index}`}>
-          <span className="policy-check">✓</span>
-          <span>
-            <strong>{name}</strong>
-            {value ? `: ${value}` : ''}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function flattenPolicy(value: unknown, path = ''): [string, string][] {
-  if (Array.isArray(value))
-    return value.flatMap((item, index) => flattenPolicy(item, `${path}${path ? ' ' : ''}${index + 1}`));
-  if (value && typeof value === 'object')
-    return Object.entries(value as Record<string, unknown>).flatMap(([key, item]) =>
-      flattenPolicy(item, `${path}${path ? ' · ' : ''}${key.replace(/([A-Z])/g, ' $1').toLowerCase()}`),
-    );
-  if (value === undefined || value === null || value === '') return [];
-  return [[path || 'Policy', String(value)]];
 }
 
 function StripePayment({
   paymentId,
+  amountLabel,
+  disabled,
   onPaid,
   onError,
   onStatus,
 }: {
   paymentId: string;
+  amountLabel: string;
+  disabled: boolean;
   onPaid: () => void;
   onError: (message: string) => void;
   onStatus: (status: string) => void;
@@ -279,11 +316,11 @@ function StripePayment({
     setBusy(false);
     if (result.error) {
       onStatus('Payment failed');
-      onError(result.error.message ?? 'Your payment could not be completed. Please retry.');
+      onError(result.error.message ?? 'The payment did not go through. Check the card details and try again.');
       return;
     }
     if (result.paymentIntent?.status === 'succeeded') {
-      onStatus('Confirming booking…');
+      onStatus('Confirming booking');
       try {
         const synced = await api.post<{ status?: string }>(`/payments/${paymentId}/sync`);
         if (synced.status && synced.status !== 'succeeded') {
@@ -297,22 +334,22 @@ function StripePayment({
         onError(errorMessage(reason));
       }
     } else {
-      onStatus(result.paymentIntent?.status ?? 'Payment processing');
+      onStatus('Payment processing');
     }
   }
 
   return (
     <form
-      className="stripe-form"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         void pay();
       }}
     >
       <PaymentElement />
-      <button className="button button-primary full-width" type="submit" disabled={!stripe || busy}>
-        {busy ? 'Confirming payment…' : 'Pay securely'}
-      </button>
+      <Button type="submit" size="lg" block loading={busy} disabled={!stripe || disabled}>
+        Pay {amountLabel}
+      </Button>
     </form>
   );
 }

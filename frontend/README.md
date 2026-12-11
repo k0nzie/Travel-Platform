@@ -116,7 +116,7 @@ rendering table in `docs/FRONTEND_WORK_SPLIT.md`.
 
 ## Person 3: bookings and checkout
 
-Person 3 owns passenger checkout, payments and booking management. The routes use the shared API client (`@/lib/api/client`), auth guard, currency/date formatters and design tokens.
+Person 3 owns passenger checkout, payments and booking management. The pages are built with the shared UI kit (cards, tickets, alerts, tables, badges) and use the shared API client, `RequireAuth` and formatters. Policies are shown by `components/bookings/policy-summary.tsx`.
 
 - `/flights/book?...` receives outbound/inbound flight IDs, cabin selections and passenger counts from Person 2 flight search, collects passport details and extra bags, quotes the fare, and holds seats for 10 minutes.
 - `/checkout/flight/<bookingId>` and `/checkout/hotel/<bookingId>` share the `Checkout` component. Person 4 can link to the hotel route after creating its hold.

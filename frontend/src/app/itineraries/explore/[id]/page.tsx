@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { cache } from 'react';
+import { cache, Suspense } from 'react';
 import { ReportButton } from '@/components/blog/report-button';
 import { CloneItineraryButton } from '@/components/itineraries/public-clone-button';
 import { PublicDay } from '@/components/itineraries/public-day';
@@ -11,20 +11,23 @@ import { ApiError, errorMessage } from '@/lib/api/errors';
 import { serverApi } from '@/lib/api/server';
 import { formatDate, formatMoney, pluralize } from '@/lib/format';
 
-export const dynamic = 'force-dynamic';
+/**
+ * ISR (project description §9): the page is cached and rebuilt at most every 60 seconds, so a trip
+ * that becomes private or hidden disappears within a minute. Signed-in parts (copy, report) run in the browser.
+ */
+export const revalidate = 60;
 
 type DetailProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ clone?: string | string[] }>;
 };
 const EXPLORE = '/itineraries/explore';
 const regionNames = new Intl.DisplayNames('en-GB', { type: 'region' });
 
-// Visibility can be changed through the backend outside Next.js. Each request asks the anonymous API again.
+// Public data only (no cookies), cached for the same 60 seconds as the page.
 const getPublicItinerary = cache(async (id: string) => {
   if (!/^[a-f0-9]{24}$/i.test(id)) return null;
   try {
-    return await serverApi<PublicItineraryDetail>('/itineraries/public/' + id, { auth: false });
+    return await serverApi<PublicItineraryDetail>('/itineraries/public/' + id, { auth: false, revalidate: 60 });
   } catch (error) {
     if (error instanceof ApiError && (error.isNotFound || error.isForbidden)) return null;
     throw error;
@@ -43,7 +46,7 @@ export async function generateMetadata({ params }: DetailProps): Promise<Metadat
   };
 }
 
-export default async function PublicItineraryPage({ params, searchParams }: DetailProps) {
+export default async function PublicItineraryPage({ params }: DetailProps) {
   const { id } = await params;
   let trip;
   try {
@@ -67,7 +70,6 @@ export default async function PublicItineraryPage({ params, searchParams }: Deta
   }
   if (!trip) notFound();
 
-  const { clone } = await searchParams;
   const daysById = new Map(trip.days.map((day) => [day.id, day]));
 
   return (
@@ -79,7 +81,9 @@ export default async function PublicItineraryPage({ params, searchParams }: Deta
           description={trip.description && <span className="whitespace-pre-wrap">{trip.description}</span>}
           actions={
             <>
-              <CloneItineraryButton key={trip.id} id={trip.id} title={trip.title} resume={clone === '1'} />
+              <Suspense>
+                <CloneItineraryButton key={trip.id} id={trip.id} title={trip.title} />
+              </Suspense>
               <ReportButton key={`report-${trip.id}`} type="itinerary" id={trip.id} />
             </>
           }

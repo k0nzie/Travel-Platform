@@ -517,3 +517,22 @@ Tool: Claude
 Related Requirement: Integration (frontend startup)
 Prompt: Diagnose why the frontend on develop fails with "different slug names for the same dynamic path".
 How the output was used: Identified the conflicting stand-in route app/checkout/[type]/[id] and reported the fix to the team; not included in my branch.
+
+Date: 2026-12-11
+Student: Kenzie (team leader)
+Tool: Claude
+Related Requirements: GEN-09, GEN-14, GEN-15, ITN-20, ITN-21, FLT-19, FLT-21, FLT-22, FLT-23, FLT-25, FLT-26, HTL-17, HTL-18, HTL-20, HTL-21, PAY-01, PAY-02, PAY-03
+Prompt:
+Check the full project against the requirements, then fix all the gaps: the report button on hotel
+reviews, the public itinerary page's rendering, Person 3's pages that do not use the shared UI, and
+update the README.
+How the output was used:
+Restored the checkout page that a blog commit had deleted (checkout returned 404). Rebuilt Person 3's
+checkout, passenger form, My bookings, booking details and confirmation pages with the shared UI kit
+and removed their separate stylesheet, keeping every API call and rule the same; added readable
+policy summaries and fixed three bugs found on the way (the Stripe-key warning that never showed, a
+"Book a flight" link to a non-existent booking, and an unusable "add return flight" field). Added the
+GEN-09 Report button to hotel reviews. Made the public itinerary page ISR as the rendering table
+requires, moving the clone resume flag into the browser. Rewrote the README with full setup, first-run
+steps, configuration, tests, architecture, rendering strategy, requirement coverage and
+troubleshooting. Reviewed the changes, type-checked them and checked each page in a browser.

@@ -1,8 +1,9 @@
+import { ReportButton } from '@/components/blog/report-button';
 import { Avatar, Badge, Card, CardBody, EmptyState, Pagination, PenIcon } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import type { HotelReviewsPage } from './types';
 
-/** HTL-24: a hotel's reviews, newest first, 10 per page (GEN-05). Server-safe. */
+/** HTL-24: a hotel's reviews, newest first, 10 per page (GEN-05). Each review can be reported (GEN-09). */
 export function HotelReviewList({
   reviews,
   hrefFor,
@@ -37,7 +38,10 @@ export function HotelReviewList({
                     </Badge>
                     <span className="text-sm text-ink-soft">
                       {formatDate(r.createdAt)}
-                      {r.updatedAt && r.updatedAt !== r.createdAt ? ' · edited' : ''}
+                      {r.updatedAt && r.updatedAt !== r.createdAt ? ' (edited)' : ''}
+                    </span>
+                    <span className="ml-auto">
+                      <ReportButton type="review" id={r.id} />
                     </span>
                   </div>
                   {r.review ? (

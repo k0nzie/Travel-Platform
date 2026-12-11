@@ -1,10 +1,7 @@
 import type { ReactNode } from 'react';
 import { RequireAuth } from '@/lib/auth/require-auth';
 
-export default function CheckoutLayout({ children }: { children: ReactNode }) {
-  return (
-    <RequireAuth roles={['user']}>
-      <div className="person3">{children}</div>
-    </RequireAuth>
-  );
+/** Bookings are for traveller accounts only (ACC-11). */
+export default function Layout({ children }: { children: ReactNode }) {
+  return <RequireAuth roles={['user']}>{children}</RequireAuth>;
 }
