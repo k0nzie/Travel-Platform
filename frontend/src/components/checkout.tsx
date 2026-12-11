@@ -1,7 +1,7 @@
 'use client';
 
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
-import { loadStripe, type Stripe as StripeClient } from '@stripe/stripe-js';
+import { loadStripe } from '@stripe/stripe-js';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api/client';
@@ -26,7 +26,7 @@ type PaymentIntentInfo = {
 
 const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
-  : Promise.resolve(null as unknown as StripeClient | null);
+  : null;
 
 export function Checkout({ bookingType, bookingId }: { bookingType: BookingType; bookingId: string }) {
   const [checkout, setCheckout] = useState<CheckoutInfo | null>(null);
