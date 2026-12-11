@@ -27,6 +27,9 @@ async function TripOverview({ id }: { id: string }) {
           back={{ href: '/itineraries', label: 'My trips' }}
           actions={
             <>
+              <ButtonLink href={`/itineraries/${id}/hotels`} variant="secondary">
+                Find hotels
+              </ButtonLink>
               <ButtonLink href={`/itineraries/${id}/flights`} variant="secondary">
                 Find flights
               </ButtonLink>
