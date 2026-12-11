@@ -14,6 +14,7 @@ import { serverApi } from '@/lib/api/server';
 import { formatDateTime, formatDuration, pluralize } from '@/lib/format';
 
 const loadFlight = cache(async (id: string): Promise<Flight | null> => {
+  if (!/^[a-f\d]{24}$/i.test(id)) return null;
   try {
     return await serverApi<Flight>(`/flights/${id}`, { auth: false });
   } catch (error) {

@@ -79,7 +79,7 @@ export function MyBookings() {
           <h1>My bookings</h1>
           <p className="page-intro">Flights and stays, all in one place.</p>
         </div>
-        <Link className="button button-primary" href="/checkout/flight/new">
+        <Link className="button button-primary" href="/flights">
           Book a flight <span aria-hidden="true">↗</span>
         </Link>
       </div>
@@ -122,7 +122,7 @@ export function MyBookings() {
           <div className="empty-illustration">✳</div>
           <h2>No {scope} bookings here</h2>
           <p>When a trip is booked, it will show up in this list.</p>
-          <Link className="text-button" href="/checkout/flight/new">
+          <Link className="text-button" href="/flights">
             Find your next trip →
           </Link>
         </div>
