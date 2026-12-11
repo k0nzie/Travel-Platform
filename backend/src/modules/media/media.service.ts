@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, StreamableFile } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { randomUUID } from 'crypto';
@@ -11,6 +11,7 @@ const ALLOWED: Record<string, { ext: string; magic: number[] }> = {
   'image/jpeg': { ext: 'jpg', magic: [0xff, 0xd8, 0xff] },
   'image/png': { ext: 'png', magic: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
 };
+const ACTIVITY_FILENAME = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.(?:jpg|png)$/;
 
 export interface SaveImagesInput {
   files: Express.Multer.File[];
@@ -102,6 +103,34 @@ export class MediaService {
       .lean()
       .exec()
       .then((docs) => docs.map((d) => this.toResponse(d)));
+  }
+
+  async findActivityImage(filename: string) {
+    const storagePath = this.activityImagePath(filename);
+    const photo = await this.mediaModel
+      .findOne({ ownerType: MediaOwnerType.Activity, storagePath })
+      .select('ownerId mimeType size')
+      .lean()
+      .exec();
+    if (!photo) throw new NotFoundException('Image not found');
+    return photo;
+  }
+
+  /** Call only after authorizing access to the parent itinerary. */
+  async streamActivityImage(filename: string, photo: Pick<Media, 'mimeType' | 'size'>) {
+    const storagePath = this.activityImagePath(filename);
+    try {
+      const file = await fs.open(join(this.root, storagePath), 'r');
+      return new StreamableFile(file.createReadStream(), { type: photo.mimeType, length: photo.size });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new NotFoundException('Image not found');
+      throw error;
+    }
+  }
+
+  private activityImagePath(filename: string) {
+    if (!ACTIVITY_FILENAME.test(filename)) throw new NotFoundException('Image not found');
+    return `${MediaOwnerType.Activity}/${filename}`;
   }
 
   /** Removes one image, checking it belongs to that owner (ownership of the owner is the caller's job). */

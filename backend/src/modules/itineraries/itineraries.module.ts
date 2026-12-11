@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ExchangeRatesModule } from '../exchange-rates/exchange-rates.module';
 import { FlightsModule } from '../flights/flights.module';
 import { UsersModule } from '../users/users.module';
+import { ActivityImagesController } from './activity-images.controller';
 import { ActivitiesController, BudgetsController, ItinerariesController } from './itineraries.controller';
 import { ItinerariesService } from './itineraries.service';
 import { ItineraryHooksService } from './itinerary-hooks.service';
@@ -29,7 +30,7 @@ import { TransportCost, TransportCostSchema } from './schemas/transport-cost.sch
     FlightsModule,
     ExchangeRatesModule,
   ],
-  controllers: [ItinerariesController, ActivitiesController, BudgetsController],
+  controllers: [ItinerariesController, ActivitiesController, BudgetsController, ActivityImagesController],
   providers: [ItinerariesService, ItineraryItemsService, ItineraryHooksService],
   exports: [ItineraryHooksService, ItinerariesService],
 })

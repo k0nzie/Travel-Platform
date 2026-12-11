@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UploadedFiles } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UploadedFiles,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiCookieAuth,
@@ -174,6 +186,7 @@ export class ItinerariesController {
 
   @Public()
   @Get(':id/budget-summary')
+  @Header('Cache-Control', 'private, no-store')
   @ApiOperation({
     summary: 'ITN-14, ITN-18: budget totals converted to a display currency (owner, or anyone if public)',
   })
