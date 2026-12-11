@@ -2031,20 +2031,16 @@ Then perform the actual development work from A to Z.
 
 Project reference supplied with the correction: German International University, Software Project I, Winter 2026, Travel Planning and Booking Platform Project Description.
 
-================================================
 Date: 2026-12-09
 Student: Ahmed Meselhy
 Tool: Copilot SDK in VS Code
 Related Requirement: BLG-01..BLG-12, GEN-09 (Person 6A: blog and community)
 Prompt: Implement the Person 6A frontend assignment using the existing Next.js App Router, shared `/ui` design system, centralized API clients, and NestJS blog contracts. Build public blog search/tag listing, post detail with images and interactive likes/comments, authenticated create/edit/delete and drafts, personal post list, tag pages, public author profiles, and a reusable report button. Preserve the shared responsive design and handle empty, loading, validation, and error states.
 How the output was used: Implemented the blog routes and components against the backend endpoints, then checked the UI-kit and blog routes locally and ran frontend typecheck/lint.
-================================================
 
-================================================
 Date: 2026-12-11
 Student: Omar (Person 5)
 Tool: Codex in VS Code
 Related Requirement: ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-21, ITN-25, ITN-26, GEN-08, GEN-09, GEN-10
 Prompt: Reconcile the existing Person 5 branches and pull requests against the latest GitHub develop. Finish itinerary hotels with Person 4's HotelResults, public reporting with Person 6A's ReportButton, and flight booking with Person 3's shared checkout. Fix activity photo authorization at the existing URLs without deleting files. Audit the assigned requirements, test the integrated app at /ui with disposable accounts and Stripe test mode, and submit focused pull requests to develop in the existing checkout for the team leader to review and merge.
 How the output was used: Implemented and reviewed the shared component integrations and the photo access and deleted-day transport fixes. Verified them with frontend and backend builds, lint and type checks, unit and HTTP tests, a live itinerary smoke script, and browser journeys on isolated MongoDB. Recorded the tested workflows, Stripe card-entry limitation, and merge dependencies in the Person 5 guide.
-================================================
