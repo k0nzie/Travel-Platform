@@ -111,7 +111,7 @@ try {
   const transport = await api(`${itinerary}/transport-costs`, 201, {
     method: 'POST',
     cookie: owner,
-    body: { mode: 'flight', fromCityId: second, toCityId: first, dayId: museum, amountMinor: 5000, currency },
+    body: { mode: 'flight', fromCityId: second, toCityId: first, dayId: river, amountMinor: 5000, currency },
   });
   const summary = await api(`${itinerary}/budget-summary?currency=${currency}`, 200, { cookie: owner });
   assert.equal(summary.byCategoryMinor.activities, 1200);
@@ -132,6 +132,11 @@ try {
     ).amountMinor,
     0,
   );
+  await api(`/transport-costs/${transport.id}`, 200, {
+    method: 'PATCH',
+    cookie: owner,
+    body: { amountMinor: 5000 },
+  });
 
   const query = new URLSearchParams({ q: tag, country: 'GB', city: second, minDays: '3', maxDays: '3' });
   assert.ok((await (await request(`/itineraries/explore?${query}`)).text()).includes(publicDetail));
@@ -155,10 +160,24 @@ try {
     shortened.days.map((day) => day.dayNumber),
     [1, 2],
   );
+  const retainedCost = shortened.transportCosts.find((cost) => cost.id === transport.id);
+  assert.equal(retainedCost.dayId, null);
+  assert.equal(retainedCost.amountMinor, 5000);
+  assert.equal(
+    (await api(`${itinerary}/budget-summary?currency=${currency}`, 200, { cookie: owner })).totalMinor,
+    5000,
+  );
+  const editedCost = await api(`/transport-costs/${transport.id}`, 200, {
+    method: 'PATCH',
+    cookie: owner,
+    body: { description: 'Retained after day removal' },
+  });
+  assert.equal(editedCost.dayId, null);
   const afterDeletion = await (await request(`${itinerary}/edit`, { cookie: owner })).text();
   assert.doesNotMatch(afterDeletion, /River day/);
   const independent = await api(`/itineraries/${copy.id}`, 200, { cookie: visitor });
   assert.equal(independent.days.length, 3);
+  assert.equal(independent.transportCosts[0].dayId, independent.days[0].id);
 
   console.log(
     'PASS Waymark SSR, order and city groups, activity images, budget and transport, public search, clone and visibility',

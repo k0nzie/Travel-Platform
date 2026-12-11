@@ -437,13 +437,14 @@ export class ItineraryItemsService {
     };
   }
 
-  /** ITN-07: a deleted day takes its activities (and their images) and budget entries with it. */
+  /** ITN-07: remove daily entries and keep intercity transport as a trip-level cost. */
   async removeDayContents(itineraryId: Types.ObjectId, dayId: Types.ObjectId) {
     const acts = await this.activities.find({ itineraryId, dayId }, { _id: 1 }).lean().exec();
     await Promise.all(acts.map((a) => this.media.removeAllFor(MediaOwnerType.Activity, a._id)));
     await Promise.all([
       this.activities.deleteMany({ itineraryId, dayId }).exec(),
       this.budgets.deleteMany({ itineraryId, dayId }).exec(),
+      this.transport.updateMany({ itineraryId, dayId }, { $unset: { dayId: 1 } }).exec(),
     ]);
   }
 

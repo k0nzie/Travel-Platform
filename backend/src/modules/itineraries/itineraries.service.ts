@@ -525,6 +525,10 @@ export class ItinerariesService {
   private async detail(it: any, opts: { includeBudgets: boolean }) {
     const { days, cityGroups } = derive(it);
     const contents = await this.items.contentsOf(it._id, opts);
+    const dayIds = new Set(days.map((day) => day.id));
+    const transportCosts = contents.transport.map((cost) =>
+      cost.dayId && !dayIds.has(cost.dayId) ? { ...cost, dayId: null } : cost,
+    );
     const activitiesByDay = new Map<string, typeof contents.activities>();
     for (const a of contents.activities) {
       const list = activitiesByDay.get(a.dayId) ?? [];
@@ -547,7 +551,7 @@ export class ItinerariesService {
         ...(opts.includeBudgets ? { budgets: budgetsByDay.get(d.id) ?? [] } : {}),
       })),
       cityGroups,
-      ...(opts.includeBudgets ? { transportCosts: contents.transport } : {}),
+      ...(opts.includeBudgets ? { transportCosts } : {}),
     };
   }
 
